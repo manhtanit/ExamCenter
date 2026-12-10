@@ -36,6 +36,17 @@ public static class ExamCenterServer
         if (demo is not null) await Seeder.SeedDemoAsync(db, options, demo, scope.ServiceProvider.GetRequiredService<TimeProvider>());
     }
 
+    /// <summary>Validates a data workbook and, if it has no errors, replaces all data with it.</summary>
+    public static async Task<ImportResult> ImportWorkbookAsync(this IServiceProvider services, Stream xlsx)
+    {
+        var result = Workbook.Read(xlsx);
+        if (!result.Ok) return result;
+        using var scope = services.CreateScope();
+        await DataImporter.ReplaceAllAsync(scope.ServiceProvider.GetRequiredService<ExamCenterDb>(),
+            scope.ServiceProvider.GetRequiredService<ServerOptions>(), result.Data!, scope.ServiceProvider.GetRequiredService<TimeProvider>());
+        return result;
+    }
+
     public static WebApplication MapExamCenterApi(this WebApplication app)
     {
         app.UseMiddleware<ApiErrorMiddleware>();

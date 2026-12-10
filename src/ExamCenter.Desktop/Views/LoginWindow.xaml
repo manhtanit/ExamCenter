@@ -139,6 +139,11 @@
                        Visibility="{Binding IsDemo, Converter={StaticResource VisibleWhen}}"/>
             <TextBlock Text="{Binding DemoHint}" FontSize="11" Foreground="#C9D9E8" TextWrapping="Wrap" Width="170"
                        Visibility="{Binding IsDemo, Converter={StaticResource VisibleWhen}}"/>
+            <TextBlock Text="{Binding DataSource}" FontSize="11" Foreground="#C9D9E8" Margin="0,8,0,0"
+                       Visibility="{Binding CanImport, Converter={StaticResource VisibleWhen}}"/>
+            <TextBlock FontSize="11" Margin="0,2,0,0" Visibility="{Binding CanImport, Converter={StaticResource VisibleWhen}}">
+                <Hyperlink Foreground="#FFD98A" Command="{Binding ResetDataCommand}">Reset to demo data</Hyperlink>
+            </TextBlock>
         </StackPanel>
         <StackPanel Margin="24,0,17,12" VerticalAlignment="Bottom">
             <StackPanel.Style>
@@ -239,6 +244,13 @@
                         <TextBlock DockPanel.Dock="Left" FontSize="12" VerticalAlignment="Center">
                             <Hyperlink Style="{StaticResource HelpLinkStyle}"
                                        Command="{Binding LoginHelpCommand}">Login Help</Hyperlink>
+                        </TextBlock>
+                        <!-- Standalone mode only: load all app data from an .xlsx before signing in. -->
+                        <TextBlock DockPanel.Dock="Left" FontSize="12" VerticalAlignment="Center" Margin="14,0,0,0"
+                                   Visibility="{Binding CanImport, Converter={StaticResource VisibleWhen}}">
+                            <Hyperlink Style="{StaticResource HelpLinkStyle}" Command="{Binding ImportDataCommand}">Import data…</Hyperlink>
+                            <Run Text="  "/>
+                            <Hyperlink Style="{StaticResource HelpLinkStyle}" Command="{Binding GetTemplateCommand}">Template…</Hyperlink>
                         </TextBlock>
                         <TextBlock DockPanel.Dock="Right" FontSize="12" Foreground="#526477"
                                    VerticalAlignment="Center"

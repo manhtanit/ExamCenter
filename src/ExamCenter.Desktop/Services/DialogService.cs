@@ -28,6 +28,18 @@ public sealed class DialogService
         return ShowMessage(area, vm) ? vm.Input.Trim() : null;
     }
 
+    public string? OpenFile(string title, string filter)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true };
+        return dlg.ShowDialog(ActiveWindow) == true ? dlg.FileName : null;
+    }
+
+    public string? SaveFile(string title, string filter, string fileName)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Title = title, Filter = filter, FileName = fileName, OverwritePrompt = true };
+        return dlg.ShowDialog(ActiveWindow) == true ? dlg.FileName : null;
+    }
+
     public bool ShowMessage(Area area, MessageViewModel vm)
     {
         Window window = area == Area.Am ? new AmMessageWindow() : new DmMessageWindow();

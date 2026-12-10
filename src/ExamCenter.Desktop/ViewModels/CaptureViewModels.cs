@@ -116,21 +116,34 @@ public sealed partial class SignaturePadViewModel : WindowViewModel
 
 public enum CameraMode { Live, Freeze }
 
-/// <summary>Capture Photo: Live shows the camera, Freeze holds a frame for review, Use this photo saves it.</summary>
+/// <summary>
+/// Capture Photo: Live shows the camera, Freeze holds the current frame for review, Use this photo saves it.
+/// Change Device moves to the next camera and returns to Live. The camera stops when the dialog closes.
+/// </summary>
 public sealed partial class CapturePhotoViewModel : WindowViewModel
 {
     private readonly ICameraCapture _camera;
     private readonly Func<byte[], Task> _save;
+    private IReadOnlyList<CameraDevice> _devices = [];
+    private CameraDevice? _device;
+    private BitmapSource? _frozen;
 
     public CapturePhotoViewModel(ICameraCapture camera, Func<byte[], Task> save)
     {
         _camera = camera;
         _save = save;
-        camera.FrameArrived += (_, frame) => { if (Mode == CameraMode.Live) Frame = frame; };
+        camera.FrameArrived += (_, frame) =>
+        {
+            if (Mode != CameraMode.Live) return;
+            Frame = frame;
+            HasFrame = true;
+            UsePhotoCommand.NotifyCanExecuteChanged();
+        };
     }
 
     [ObservableProperty] private BitmapSource? _frame;
-    [ObservableProperty] private string _deviceName = "";
+    [ObservableProperty] private bool _hasFrame;
+    [ObservableProperty] private string _deviceName = "Starting camera…";
     [ObservableProperty] private string _errorText = "";
 
     [ObservableProperty]
@@ -138,35 +151,100 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
     private CameraMode _mode = CameraMode.Live;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(UsePhotoCommand))]
-    private bool _isSaving;
+    [NotifyCanExecuteChangedFor(nameof(UsePhotoCommand), nameof(ChangeDeviceCommand))]
+    private bool _isBusy;
 
-    protected override void OnLoaded()
+    /// <summary>Freeze keeps a copy of the current frame (live frames reuse one bitmap).</summary>
+    partial void OnModeChanged(CameraMode value)
     {
-        DeviceName = _camera.Devices[0];
-        _camera.Start(DeviceName);
+        if (value == CameraMode.Freeze && Frame is not null)
+        {
+            _frozen = Frame.IsFrozen ? Frame : (BitmapSource)Frame.GetCurrentValueAsFrozen();
+            Frame = _frozen;
+        }
+        else
+        {
+            _frozen = null;
+        }
     }
 
-    protected override void OnClosed() => _camera.Stop();
-
-    [RelayCommand]
-    private void ChangeDevice()
+    protected override async void OnLoaded()
     {
-        _camera.Stop();
-        var i = _camera.Devices.ToList().IndexOf(DeviceName);
-        DeviceName = _camera.Devices[(i + 1) % _camera.Devices.Count];
+        IsBusy = true;
+        try
+        {
+            _devices = await _camera.ListAsync();
+            if (_devices.Count == 0)
+            {
+                DeviceName = "No camera";
+                ErrorText = "No camera was found. Connect a camera, then select Change Device.";
+                return;
+            }
+            await StartAsync(_devices[0]);
+        }
+        catch (Exception ex)
+        {
+            ErrorText = $"The camera list could not be read: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    protected override async void OnClosed() => await _camera.StopAsync();
+
+    [RelayCommand(CanExecute = nameof(CanChangeDevice))]
+    private async Task ChangeDeviceAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            // Re-list so a camera plugged in after the dialog opened is found.
+            _devices = await _camera.ListAsync();
+            if (_devices.Count == 0)
+            {
+                await _camera.StopAsync();
+                ErrorText = "No camera was found. Connect a camera, then select Change Device.";
+                return;
+            }
+            var i = _device is null ? -1 : _devices.ToList().FindIndex(d => d.Id == _device.Id);
+            await StartAsync(_devices[(i + 1) % _devices.Count]);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanChangeDevice() => !IsBusy;
+
+    private async Task StartAsync(CameraDevice device)
+    {
+        _device = device;
+        DeviceName = device.Name;
         Mode = CameraMode.Live;
-        _camera.Start(DeviceName);
+        Frame = null;
+        HasFrame = false;
+        ErrorText = "";
+        try
+        {
+            await _camera.StartAsync(device);
+        }
+        catch (CameraException ex)
+        {
+            ErrorText = ex.Message;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanUsePhoto))]
     private async Task UsePhotoAsync()
     {
-        IsSaving = true;
+        IsBusy = true;
         ErrorText = "";
         try
         {
-            await _save(Images.ToPng(Frame!));
+            await _save(Images.ToPng(_frozen!));
             Close(true);
         }
         catch (Exception ex)
@@ -175,11 +253,11 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
         }
         finally
         {
-            IsSaving = false;
+            IsBusy = false;
         }
     }
 
-    private bool CanUsePhoto() => Mode == CameraMode.Freeze && Frame is not null && !IsSaving;
+    private bool CanUsePhoto() => Mode == CameraMode.Freeze && _frozen is not null && !IsBusy;
 
     [RelayCommand]
     private void Cancel() => Close(false);

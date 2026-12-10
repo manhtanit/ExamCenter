@@ -23,7 +23,7 @@ public partial class App : Application
                 _demo = new DemoServer();
                 url = await _demo.StartAsync(settings.DemoTimeZoneId);
             }
-            _services = Composition.Build(settings, url);
+            _services = Composition.Build(settings, url, _demo);
             _services.GetRequiredService<AppNavigator>().ShowLogin();
         }
         catch (Exception ex)

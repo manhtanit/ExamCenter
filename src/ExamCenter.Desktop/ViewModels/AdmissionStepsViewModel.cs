@@ -186,9 +186,9 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
     }
 
     [RelayCommand]
-    private void CapturePhoto()
+    private async Task CapturePhotoAsync()
     {
-        using var camera = _camera();
+        await using var camera = _camera();
         var vm = new CapturePhotoViewModel(camera, async png =>
         {
             var evidence = await _api.UploadEvidenceAsync(_appointment.Id, EvidenceKinds.Photo, png);

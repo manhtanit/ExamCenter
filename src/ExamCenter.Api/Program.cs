@@ -3,9 +3,11 @@ using ExamCenter.Server.Services;
 using Microsoft.EntityFrameworkCore;
 
 // Test center server: ASP.NET Core API over PostgreSQL (or SQLite for a quick local run).
-// --seed-demo is a plain flag; strip it so the configuration parser does not take the next argument as its value.
+// --seed-demo is a plain flag and --import takes a file; strip both so the configuration parser ignores them.
 var seedDemo = args.Contains("--seed-demo");
-var builder = WebApplication.CreateBuilder(args.Where(a => a != "--seed-demo").ToArray());
+var importIndex = Array.IndexOf(args, "--import");
+var importFile = importIndex >= 0 && importIndex + 1 < args.Length ? args[importIndex + 1] : null;
+var builder = WebApplication.CreateBuilder(args.Where((a, i) => a != "--seed-demo" && i != importIndex && i != importIndex + 1).ToArray());
 
 var options = new ServerOptions();
 builder.Configuration.GetSection("ExamCenter").Bind(options);
@@ -30,6 +32,21 @@ if (seedDemo)
 }
 await app.Services.InitializeExamCenterAsync(demo);
 
+// --import data.xlsx: replace ALL data with the workbook (site, rooms, workstations, staff, schedule), then serve.
+if (importFile is not null)
+{
+    await using var file = File.OpenRead(importFile);
+    var result = await app.Services.ImportWorkbookAsync(file);
+    if (!result.Ok)
+    {
+        foreach (var e in result.Errors) Console.Error.WriteLine(e);
+        Console.Error.WriteLine("Import failed: nothing was changed.");
+        return 1;
+    }
+    Console.WriteLine($"Imported {result.Data!.Summary}.");
+}
+
 app.UseHttpsRedirection();
 app.MapExamCenterApi();
 app.Run();
+return 0;

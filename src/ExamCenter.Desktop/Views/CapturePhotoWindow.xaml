@@ -20,11 +20,15 @@
     <StackPanel>
         <!-- 4:3 preview with dark bands top and bottom -->
         <Border Background="#0E0E0E" Padding="0,12">
-            <Image Source="{Binding Frame}" Width="440" Height="330" Stretch="UniformToFill" AutomationProperties.Name="Camera preview"/>
+            <Grid Width="440" Height="330">
+                <Image Source="{Binding Frame}" Stretch="UniformToFill" AutomationProperties.Name="Camera preview"/>
+                <TextBlock Text="{Binding DeviceName}" Foreground="#BBBBBB" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding HasFrame, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
+            </Grid>
         </Border>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,4">
             <RadioButton Content="_Live" GroupName="Mode" IsChecked="{Binding Mode, Converter={StaticResource EqualsTo}, ConverterParameter=Live}"/>
-            <RadioButton Content="_Freeze" GroupName="Mode" Margin="12,0,0,0" IsChecked="{Binding Mode, Converter={StaticResource EqualsTo}, ConverterParameter=Freeze}"/>
+            <RadioButton Content="_Freeze" GroupName="Mode" Margin="12,0,0,0" IsEnabled="{Binding HasFrame}" IsChecked="{Binding Mode, Converter={StaticResource EqualsTo}, ConverterParameter=Freeze}"/>
         </StackPanel>
         <TextBlock Text="{Binding DeviceName}" HorizontalAlignment="Center" Foreground="#555" FontSize="11"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="8,6,8,10">

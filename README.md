@@ -29,6 +29,31 @@ Bản này **chưa ký số**:
 
 Muốn phát hành thật cần chứng chỉ ký số, ví dụ Azure Trusted Signing. Có chứng chỉ thì đặt `SIGN_TEMPLATE` (lệnh ký, trong đó `{{file}}` là file cần ký) trước khi chạy script.
 
+## Nhập toàn bộ dữ liệu từ file Excel (.xlsx)
+
+Ở chế độ chạy một máy (demo), màn **Login** có thêm:
+- **Template…**: lưu file mẫu `ExamCenter-data.xlsx`, có sẵn dữ liệu demo và sheet **Instructions** hướng dẫn từng cột.
+- **Import data…**: chọn file đã sửa. App kiểm tra từng dòng trước, rồi hiện tóm tắt để bạn xác nhận.
+  - Import **thay toàn bộ** dữ liệu: tài khoản, lịch thi, cả tiếp nhận và bài làm cũ.
+  - Có lỗi ở bất kỳ dòng nào thì không nhập gì; app liệt kê lỗi theo sheet và số dòng.
+- **Reset to demo data**: bỏ file đã nhập, quay về dữ liệu demo.
+
+Dữ liệu đã nhập được giữ khi mở lại app: bản sao lưu tại `%LOCALAPPDATA%\ExamCenter\data.xlsx`.
+
+| Sheet | Cột |
+|---|---|
+| `Site` | `SiteCode`, `SiteName`, `TimeZone` (vd. `Asia/Ho_Chi_Minh`) — đúng 1 dòng |
+| `Rooms` | `RoomCode`, `RoomName` |
+| `Workstations` | `WorkstationId`, `RoomCode` |
+| `Staff` | `Username`, `Password` (≥ 6 ký tự), `DisplayName`, `Role` = `Admissions` / `Proctor` / `Supervisor`, `Rooms` (mã phòng cách nhau dấu phẩy; trống = mọi phòng) |
+| `Schedule` | `Date`, `Time`, `RoomCode`, `TestingId`, `FirstName`, `LastName`, `NativeFirstName`, `NativeLastName`, `Phone`, `CCID`, `RegID`, `Client`, `ExamCode`, `ExamTitle`, `LengthMinutes`, `Language`, `Deliverable` (Y/N), `Status` (`Prepared` / `Admitted` / `Present`), `ExamForm` |
+
+Lưu ý:
+- File chứa mật khẩu dạng chữ thường, cần giữ cẩn thận. Trong app, mật khẩu được lưu dạng băm.
+- Nội dung đề thi (câu hỏi, audio) không nằm trong file Excel, mà lấy từ `Content/*/form.json`.
+- Trên server thật, import khi khởi động bằng lệnh `dotnet run --project src/ExamCenter.Api -- --import data.xlsx`.
+  Màn Login ở chế độ server không cho import, vì như vậy ai đứng ở máy trạm cũng thay được toàn bộ tài khoản.
+
 ## Chạy thử từ mã nguồn (chế độ demo, một lệnh)
 
 Cần **Windows 10/11** và **.NET 10 SDK**.
@@ -70,7 +95,9 @@ Room 01 cũng có lịch, trong đó có thí sinh có tên bản địa. Ngày 
    - Bước 1–3: tick ô xác nhận, bấm **Next step**. Bước 3 có thêm **Report invalid ID**.
    - Bước 4: bảng ký tự mở; ký bằng chuột, tick **Signature matches…**, bấm **OK**.
      Thử lỗi thiết bị: `Ctrl+Shift+N` (pad chưa sẵn sàng), `Ctrl+Shift+D` (rút ra rồi cắm lại).
-   - Bước 5: **Capture**, chọn **Freeze**, rồi **Use this photo**. Camera là bản giả lập; **Change Device** đổi qua lại 2 camera.
+   - Bước 5: **Capture**, chọn **Freeze**, rồi **Use this photo**. App dùng webcam thật; **Change Device** chuyển lần lượt qua các camera đang cắm.
+     Ở chế độ demo, danh sách có thêm *Simulated Camera (demo)* cho máy không có webcam.
+     Nếu Windows chặn camera, mở Settings → Privacy & security → Camera và bật cả **Let desktop apps access your camera**.
    - Bước 6–7: tick ô xác nhận, bấm **Next step**.
    - Bước 8: **Admit**, xác nhận. Hộp thoại **Admitted** hiện ra, cột **A** được tick.
 3. **Services → Delivery Manager**. Lịch Jordan hiện ở **Appointment Selection** cùng ảnh vừa chụp.
@@ -114,7 +141,7 @@ App chưa được ký số. Máy bật **Smart App Control** sẽ báo `An Appl
 | `src/ExamCenter.Server` | EF Core model, service, endpoint `/api/v1/*`, seed, kho evidence, worker khoá bài hết giờ. Đề thi nằm ở `Content/l3-practice/form.json`, kèm 3 file mp3 |
 | `src/ExamCenter.Api` | Host ASP.NET Core 10 cho server điểm thi (PostgreSQL hoặc SQLite) |
 | `src/ExamCenter.Desktop` | WPF .NET 10 (MVVM, CommunityToolkit.Mvvm). Chạy được cả ở chế độ demo (server chạy trong app) và chế độ server thật |
-| `tests/ExamCenter.Server.Tests` | 19 test tích hợp: API thật trên SQLite tạm, có đồng hồ điều khiển được |
+| `tests/ExamCenter.Server.Tests` | 24 test tích hợp: API thật trên SQLite tạm, có đồng hồ điều khiển được |
 
 Các quyết định chính:
 - **Chuyển trạng thái:** mọi thao tác nhận `expectedVersion` và trả `409` khi lịch đã bị đổi ở máy khác.
@@ -123,7 +150,7 @@ Các quyết định chính:
 - **Start Test:** mỗi lịch chỉ có một `ExamAttempt` (ràng buộc unique). Gửi lại Start thì trả về phiên đang có.
 - **Lưu câu trả lời:** lưu theo câu, `revision` chỉ tăng. Hết hạn thì server khoá bài; `ExpiryWorker` chạy mỗi 15 giây, đồng thời bài cũng được khoá ngay khi có request tới.
 - **Bằng chứng:** ảnh và chữ ký nằm trong thư mục riêng (`EvidenceRoot`), chỉ tải được qua API sau khi kiểm tra quyền. Log không ghi mật khẩu, token, ảnh hay chữ ký.
-- **Thiết bị:** dùng `ICameraCapture` và `ISignaturePad`; bản đầu dùng thiết bị giả lập. Khi chốt model thiết bị thì viết bản thật (WinRT `MediaCapture`, SDK của hãng bảng ký).
+- **Thiết bị:** camera dùng WinRT `MediaCapture` (`MediaCaptureCamera`, sau interface `ICameraCapture`). Bảng ký nằm sau `ISignaturePad`: ô ký nhận chuột, touchpad, bút và cảm ứng; trạng thái thiết bị đang giả lập cho tới khi có SDK của hãng.
 
 ## Phát triển
 
@@ -137,7 +164,7 @@ Trên Linux/macOS vẫn build được project WPF (`EnableWindowsTargeting`) nh
 ## Chưa làm trong bản này
 
 - **Ký số bộ cài** (hiện là Setup.exe chưa ký, đóng gói bằng Velopack), cấu hình kiosk (Shell Launcher, Keyboard Filter). Màn thi hiện chỉ toàn màn hình, luôn nằm trên cùng và chặn nút đóng.
-- **Thiết bị thật:** camera dùng WinRT `MediaCapture`, bảng ký dùng SDK hãng.
+- **Bảng ký thật** qua SDK của hãng. Webcam đã dùng camera thật qua WinRT `MediaCapture`; ở chế độ demo có thêm camera giả lập cho máy không có webcam.
 - **EF migrations:** hiện dùng `EnsureCreated`. Cần thêm migrations trước khi chạy production.
 - **Chấm điểm** và giới hạn lượt nghe audio: đề đã có trường `audioPlayLimit` nhưng app chưa áp dụng; bản mẫu cho nghe lại thoải mái.
 - **Chưa chạy thử trên Windows:** giao diện WPF mới build trên Linux. Backend có test tích hợp.
