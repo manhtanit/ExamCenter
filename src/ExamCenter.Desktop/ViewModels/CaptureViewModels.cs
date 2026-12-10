@@ -127,6 +127,7 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
     private IReadOnlyList<CameraDevice> _devices = [];
     private CameraDevice? _device;
     private BitmapSource? _frozen;
+    private TaskCompletionSource? _firstFrame;
 
     public CapturePhotoViewModel(ICameraCapture camera, Func<byte[], Task> save)
     {
@@ -137,6 +138,7 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
             if (Mode != CameraMode.Live) return;
             Frame = frame;
             HasFrame = true;
+            _firstFrame?.TrySetResult();
             UsePhotoCommand.NotifyCanExecuteChanged();
         };
     }
@@ -180,11 +182,11 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
                 ErrorText = "No camera was found. Connect a camera, then select Change Device.";
                 return;
             }
-            await StartAsync(_devices[0]);
+            if (!IsClosed) await StartAsync(_devices[0]);
         }
         catch (Exception ex)
         {
-            ErrorText = $"The camera list could not be read: {ex.Message}";
+            ErrorText = CameraListError(ex);
         }
         finally
         {
@@ -192,7 +194,7 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
         }
     }
 
-    protected override async void OnClosed() => await _camera.StopAsync();
+    protected override void OnClosed() => _firstFrame?.TrySetCanceled();
 
     [RelayCommand(CanExecute = nameof(CanChangeDevice))]
     private async Task ChangeDeviceAsync()
@@ -202,14 +204,22 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
         {
             // Re-list so a camera plugged in after the dialog opened is found.
             _devices = await _camera.ListAsync();
+            if (IsClosed) return;
             if (_devices.Count == 0)
             {
                 await _camera.StopAsync();
+                ResetPreview();
+                _device = null;
+                DeviceName = "No camera";
                 ErrorText = "No camera was found. Connect a camera, then select Change Device.";
                 return;
             }
             var i = _device is null ? -1 : _devices.ToList().FindIndex(d => d.Id == _device.Id);
             await StartAsync(_devices[(i + 1) % _devices.Count]);
+        }
+        catch (Exception ex)
+        {
+            ErrorText = CameraListError(ex);
         }
         finally
         {
@@ -223,19 +233,47 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
     {
         _device = device;
         DeviceName = device.Name;
-        Mode = CameraMode.Live;
-        Frame = null;
-        HasFrame = false;
+        ResetPreview();
         ErrorText = "";
+        var firstFrame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _firstFrame = firstFrame;
         try
         {
             await _camera.StartAsync(device);
+            await firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(6));
+            if (device.IsSimulated && _devices.All(d => d.IsSimulated))
+                ErrorText = "No physical camera was found. Check the Windows camera settings, then select Change Device.";
+        }
+        catch (OperationCanceledException) when (IsClosed)
+        {
+        }
+        catch (TimeoutException)
+        {
+            await _camera.StopAsync();
+            ResetPreview();
+            ErrorText = $"{device.Name} opened but sent no video. Test it in Windows Camera, then select Change Device.";
         }
         catch (CameraException ex)
         {
             ErrorText = ex.Message;
         }
+        finally
+        {
+            _firstFrame = null;
+        }
     }
+
+    private void ResetPreview()
+    {
+        Mode = CameraMode.Live;
+        Frame = null;
+        HasFrame = false;
+    }
+
+    private static string CameraListError(Exception ex) =>
+        ex is UnauthorizedAccessException
+            ? "Windows denied camera access. In Settings → Privacy & security → Camera, allow desktop apps to use the camera."
+            : $"The camera list could not be read (0x{ex.HResult:X8}): {ex.Message}";
 
     [RelayCommand(CanExecute = nameof(CanUsePhoto))]
     private async Task UsePhotoAsync()
@@ -244,7 +282,15 @@ public sealed partial class CapturePhotoViewModel : WindowViewModel
         ErrorText = "";
         try
         {
-            await _save(Images.ToPng(_frozen!));
+            var photo = _frozen!;
+            const int MaxPhotoDimension = 1280;
+            var longestSide = Math.Max(photo.PixelWidth, photo.PixelHeight);
+            if (longestSide > MaxPhotoDimension)
+            {
+                var scale = (double)MaxPhotoDimension / longestSide;
+                photo = new TransformedBitmap(photo, new ScaleTransform(scale, scale));
+            }
+            await _save(Images.ToPng(photo));
             Close(true);
         }
         catch (Exception ex)

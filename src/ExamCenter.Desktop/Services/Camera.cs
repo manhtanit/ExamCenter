@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Windows;
 using System.Windows.Media;
@@ -7,7 +8,6 @@ using System.Windows.Threading;
 using Windows.Graphics.Imaging;
 using Windows.Media.Capture;
 using Windows.Media.Capture.Frames;
-using Windows.Media.MediaProperties;
 
 namespace ExamCenter.Desktop.Services;
 
@@ -33,8 +33,6 @@ public interface ICameraCapture : IAsyncDisposable
 /// </summary>
 public sealed class MediaCaptureCamera : ICameraCapture
 {
-    private const int MaxWidth = 1280;
-
     private readonly object _gate = new();
     private readonly Dispatcher _dispatcher = Application.Current.Dispatcher;
     private MediaCapture? _capture;
@@ -68,7 +66,7 @@ public sealed class MediaCaptureCamera : ICameraCapture
             await _capture.InitializeAsync(new MediaCaptureInitializationSettings
             {
                 SourceGroup = group,
-                SharingMode = MediaCaptureSharingMode.ExclusiveControl,
+                SharingMode = MediaCaptureSharingMode.SharedReadOnly,
                 MemoryPreference = MediaCaptureMemoryPreference.Cpu,
                 StreamingCaptureMode = StreamingCaptureMode.Video,
             });
@@ -79,15 +77,8 @@ public sealed class MediaCaptureCamera : ICameraCapture
                              .FirstOrDefault()
                          ?? throw new CameraException($"{device.Name} has no colour video stream.");
 
-            // Largest format up to 1280 px wide: sharp enough for an ID photo, light enough to draw live.
-            var format = source.SupportedFormats
-                .Where(f => f.VideoFormat is not null && f.VideoFormat.Width <= MaxWidth)
-                .OrderByDescending(f => f.VideoFormat.Width * f.VideoFormat.Height)
-                .ThenByDescending(f => f.FrameRate.Denominator == 0 ? 0 : (double)f.FrameRate.Numerator / f.FrameRate.Denominator)
-                .FirstOrDefault();
-            if (format is not null) await source.SetFormatAsync(format);
-
-            _reader = await _capture.CreateFrameReaderAsync(source, MediaEncodingSubtypes.Bgra8);
+            // Use the camera's negotiated format. Shared access does not allow changing it.
+            _reader = await _capture.CreateFrameReaderAsync(source);
             _reader.AcquisitionMode = MediaFrameReaderAcquisitionMode.Realtime;
             _reader.FrameArrived += OnFrameArrived;
             var status = await _reader.StartAsync();
@@ -111,7 +102,7 @@ public sealed class MediaCaptureCamera : ICameraCapture
         catch (Exception ex)
         {
             await StopAsync();
-            throw new CameraException($"{device.Name} could not start: {ex.Message}", ex);
+            throw new CameraException($"{device.Name} could not start (0x{ex.HResult:X8}): {ex.Message}", ex);
         }
     }
 
@@ -120,7 +111,12 @@ public sealed class MediaCaptureCamera : ICameraCapture
         // Take both before awaiting so a second Stop (dialog close + dispose) cannot dispose them twice.
         var reader = _reader;
         var capture = _capture;
-        _reader = null;
+        lock (_gate)
+        {
+            _reader = null;
+            _width = 0;
+            _height = 0;
+        }
         _capture = null;
         if (reader is not null)
         {
@@ -136,19 +132,33 @@ public sealed class MediaCaptureCamera : ICameraCapture
     // Background thread: copy the frame, then schedule one UI update at a time (drops frames when the UI is busy).
     private void OnFrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
     {
-        using var frame = sender.TryAcquireLatestFrame();
-        var bitmap = frame?.VideoMediaFrame?.SoftwareBitmap;
-        if (bitmap is null) return;
-
-        using var bgra = SoftwareBitmap.Convert(bitmap, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-        int width = bgra.PixelWidth, height = bgra.PixelHeight, size = width * height * 4;
-        if (_back.Length != size) _back = new byte[size];
-        bgra.CopyToBuffer(_back.AsBuffer());
-        lock (_gate)
+        try
         {
-            (_front, _back) = (_back, _front);
-            _width = width;
-            _height = height;
+            using var frame = sender.TryAcquireLatestFrame();
+            using var bitmap = frame?.VideoMediaFrame?.SoftwareBitmap;
+            if (bitmap is null) return;
+
+            using var converted = bitmap.BitmapPixelFormat == BitmapPixelFormat.Bgra8
+                && bitmap.BitmapAlphaMode == BitmapAlphaMode.Premultiplied
+                ? null
+                : SoftwareBitmap.Convert(bitmap, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+            var image = converted ?? bitmap;
+            int width = image.PixelWidth, height = image.PixelHeight, size = checked(width * height * 4);
+            lock (_gate)
+            {
+                if (!ReferenceEquals(_reader, sender)) return;
+                if (_back.Length != size) _back = new byte[size];
+                image.CopyToBuffer(_back.AsBuffer());
+                (_front, _back) = (_back, _front);
+                _width = width;
+                _height = height;
+            }
+        }
+        catch (Exception ex) when (ex is COMException or ObjectDisposedException or ArgumentException)
+        {
+            // Windows can invalidate a frame while a device is being changed or disconnected.
+            System.Diagnostics.Debug.WriteLine($"Camera frame unavailable (0x{ex.HResult:X8}).");
+            return;
         }
 
         if (Interlocked.Exchange(ref _updatePending, 1) == 1) return;
@@ -161,7 +171,7 @@ public sealed class MediaCaptureCamera : ICameraCapture
         if (_reader is null) return;
         lock (_gate)
         {
-            if (_front.Length == 0) return;
+            if (_width == 0 || _height == 0) return;
             if (_bitmap is null || _bitmap.PixelWidth != _width || _bitmap.PixelHeight != _height)
                 _bitmap = new WriteableBitmap(_width, _height, 96, 96, PixelFormats.Pbgra32, null);
             _bitmap.WritePixels(new Int32Rect(0, 0, _width, _height), _front, _width * 4, 0);
@@ -237,7 +247,9 @@ public sealed class CameraSelector(AppSettings settings) : ICameraCapture
 {
     private readonly MediaCaptureCamera _real = new();
     private readonly SimulatedCamera _simulated = new();
+    private readonly SemaphoreSlim _lifecycle = new(1);
     private ICameraCapture? _active;
+    private bool _disposed;
 
     public event EventHandler<BitmapSource>? FrameArrived;
 
@@ -245,32 +257,70 @@ public sealed class CameraSelector(AppSettings settings) : ICameraCapture
     {
         var list = new List<CameraDevice>();
         try { list.AddRange(await _real.ListAsync()); }
-        catch (Exception) { /* no camera stack: fall through to the simulated one in demo mode */ }
+        catch (Exception ex) when (settings.Demo && (ex is COMException or UnauthorizedAccessException))
+        {
+            System.Diagnostics.Debug.WriteLine($"Physical camera enumeration failed (0x{ex.HResult:X8}).");
+        }
         if (settings.Demo) list.Add(SimulatedCamera.Device);
         return list;
     }
 
     public async Task StartAsync(CameraDevice device)
     {
-        await StopAsync();
-        _active = device.IsSimulated ? _simulated : _real;
-        _active.FrameArrived += Forward;
-        await _active.StartAsync(device);
+        await _lifecycle.WaitAsync();
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            await StopActiveAsync();
+            _active = device.IsSimulated ? _simulated : _real;
+            _active.FrameArrived += Forward;
+            try
+            {
+                await _active.StartAsync(device);
+            }
+            catch
+            {
+                await StopActiveAsync();
+                throw;
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     public async Task StopAsync()
     {
-        if (_active is null) return;
-        _active.FrameArrived -= Forward;
-        await _active.StopAsync();
-        _active = null;
+        await _lifecycle.WaitAsync();
+        try { await StopActiveAsync(); }
+        finally { _lifecycle.Release(); }
     }
 
     public async ValueTask DisposeAsync()
     {
-        await StopAsync();
-        await _real.DisposeAsync();
-        await _simulated.DisposeAsync();
+        await _lifecycle.WaitAsync();
+        try
+        {
+            if (_disposed) return;
+            _disposed = true;
+            await StopActiveAsync();
+            await _real.DisposeAsync();
+            await _simulated.DisposeAsync();
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    private async Task StopActiveAsync()
+    {
+        var active = _active;
+        _active = null;
+        if (active is null) return;
+        active.FrameArrived -= Forward;
+        await active.StopAsync();
     }
 
     private void Forward(object? sender, BitmapSource frame) => FrameArrived?.Invoke(this, frame);
