@@ -12,10 +12,13 @@ public sealed partial class AmShellViewModel : WindowViewModel
     private readonly SessionState _session;
     private readonly AppNavigator _navigator;
     private readonly DialogService _dialogs;
+    private readonly AppSettings _settings;
+    private readonly EventHandler _connectionChanged;
 
-    public AmShellViewModel(ApiClient api, SessionState session, AppNavigator navigator, DialogService dialogs,
+    public AmShellViewModel(ApiClient api, SessionState session, AppNavigator navigator, DialogService dialogs, AppSettings settings,
         ScheduleViewModel schedule, ExamMonitorViewModel monitor)
     {
+        _settings = settings;
         _api = api;
         _session = session;
         _navigator = navigator;
@@ -23,11 +26,12 @@ public sealed partial class AmShellViewModel : WindowViewModel
         Schedule = schedule;
         Monitor = monitor;
         _currentPage = schedule;
-        api.ConnectionChanged += (_, _) => System.Windows.Application.Current.Dispatcher.BeginInvoke(UpdateConnection);
+        _connectionChanged = (_, _) => System.Windows.Application.Current.Dispatcher.BeginInvoke(UpdateConnection);
+        api.ConnectionChanged += _connectionChanged;
         UpdateConnection();
     }
 
-    public string Title => $"Exam Center — Admissions Manager (Site {_session.SiteCode})";
+    public string Title => $"Exam Center — Admissions Manager (Site {_session.SiteCode})" + (_settings.Demo ? " — DEMO" : "");
     public ScheduleViewModel Schedule { get; }
     public ExamMonitorViewModel Monitor { get; }
     public bool CanOpenDelivery => _session.HasArea(Areas.Delivery);
@@ -44,6 +48,8 @@ public sealed partial class AmShellViewModel : WindowViewModel
     public bool IsMonitorSelected => CurrentPage == Monitor;
 
     protected override async void OnLoaded() => await Schedule.ActivateAsync();
+
+    protected override void OnClosed() => _api.ConnectionChanged -= _connectionChanged;
 
     [RelayCommand]
     private async Task ShowScheduleAsync()
@@ -85,6 +91,7 @@ public sealed partial class AmShellViewModel : WindowViewModel
 
     protected override bool CanClose()
     {
+        if (_navigator.IsExiting) return true;
         if (!ConfirmExit()) return false;
         _navigator.Exit();
         return true;
@@ -122,16 +129,18 @@ public sealed partial class ExamMonitorViewModel(ApiClient api, SessionState ses
     public async Task ActivateAsync()
     {
         if (_initialized) { await RefreshAsync(); return; }
-        _initialized = true;
         try
         {
+            var rooms = await api.RoomsAsync();
+            Rooms.Clear();
             Rooms.Add(new RoomOption(null, "All rooms"));
-            foreach (var r in await api.RoomsAsync()) Rooms.Add(new RoomOption(r.Id, r.Name));
+            foreach (var r in rooms) Rooms.Add(new RoomOption(r.Id, r.Name));
+            _initialized = true;
             SelectedRoom = Rooms[0]; // triggers RefreshAsync
         }
         catch (Exception ex) when (ex is ApiCallException or ServerUnavailableException)
         {
-            Message = ex.Message;
+            Message = ex.Message; // retried on the next activation
         }
     }
 

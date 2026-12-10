@@ -117,7 +117,7 @@ public sealed partial class TestViewModel : WindowViewModel
     private TimeSpan _serverOffset;
     private DateTimeOffset _expiresAt;
     private bool _proctorExit;
-    private bool _saving;
+    private Task? _saveTask;
 
     public TestViewModel(ApiClient api, DialogService dialogs, Guid attemptId)
     {
@@ -125,7 +125,7 @@ public sealed partial class TestViewModel : WindowViewModel
         _dialogs = dialogs;
         _attemptId = attemptId;
         _clock.Tick += async (_, _) => await TickAsync();
-        _saveTimer.Tick += async (_, _) => await SaveDirtyAsync();
+        _saveTimer.Tick += async (_, _) => await SaveOnceAsync();
     }
 
     public ObservableCollection<SectionVm> Sections { get; } = [];
@@ -157,6 +157,9 @@ public sealed partial class TestViewModel : WindowViewModel
     {
         _clock.Stop();
         _saveTimer.Stop();
+        // Exam media must not stay on the workstation after the test.
+        try { Directory.Delete(Path.Combine(AppSettings.DataRoot, "cache", _attemptId.ToString("N")), recursive: true); }
+        catch (Exception) { /* MediaElement may still hold the file; removed next time */ }
     }
 
     /// <summary>The candidate cannot close the window; it closes after submission or through the proctor exit.</summary>
@@ -195,7 +198,7 @@ public sealed partial class TestViewModel : WindowViewModel
             _clock.Start();
             await TickAsync();
         }
-        catch (Exception ex) when (ex is ApiCallException or ServerUnavailableException)
+        catch (Exception ex)
         {
             ErrorText = $"The test could not be opened. {ex.Message}";
             Screen = TestScreen.Error;
@@ -306,7 +309,12 @@ public sealed partial class TestViewModel : WindowViewModel
             var folder = Path.Combine(AppSettings.DataRoot, "cache", _attemptId.ToString("N"));
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, section.Dto.Audio!);
-            if (!File.Exists(path)) await File.WriteAllBytesAsync(path, await _api.AttemptAssetAsync(_attemptId, section.Dto.Audio!));
+            if (!File.Exists(path))
+            {
+                var tmp = path + ".tmp";
+                await File.WriteAllBytesAsync(tmp, await _api.AttemptAssetAsync(_attemptId, section.Dto.Audio!));
+                File.Move(tmp, path, overwrite: true);
+            }
             section.AudioSource = new Uri(path);
             section.AudioError = "";
         }
@@ -331,15 +339,28 @@ public sealed partial class TestViewModel : WindowViewModel
     private async Task<bool> FlushAsync()
     {
         _saveTimer.Stop();
-        await SaveDirtyAsync();
+        // Wait for a save already in flight, then keep saving until nothing is dirty or a save fails.
+        for (var attempt = 0; attempt < 5 && _dirty.Count > 0; attempt++)
+        {
+            await SaveOnceAsync();
+            if (SaveError.Length > 0) break;
+        }
+        if (_saveTask is { IsCompleted: false } running) await running;
         return _dirty.Count == 0;
+    }
+
+    /// <summary>One save pass; concurrent callers share the pass that is already running.</summary>
+    private Task SaveOnceAsync()
+    {
+        _saveTimer.Stop();
+        if (_saveTask is { IsCompleted: false } running) return running.ContinueWith(_ => SaveOnceAsync(), TaskScheduler.FromCurrentSynchronizationContext()).Unwrap();
+        _saveTask = SaveDirtyAsync();
+        return _saveTask;
     }
 
     private async Task SaveDirtyAsync()
     {
-        _saveTimer.Stop();
-        if (_saving || _dirty.Count == 0) return;
-        _saving = true;
+        if (_dirty.Count == 0) return;
         try
         {
             foreach (var q in _dirty.ToList())
@@ -364,15 +385,11 @@ public sealed partial class TestViewModel : WindowViewModel
         {
             SaveError = "Your latest answer has not been saved yet. Retrying…";
             _saveTimer.Interval = TimeSpan.FromSeconds(3);
-            _saveTimer.Start();
+            if (Screen != TestScreen.Submitted) _saveTimer.Start();
             return;
         }
-        finally
-        {
-            _saving = false;
-        }
         _saveTimer.Interval = TimeSpan.FromMilliseconds(700);
-        if (_dirty.Count > 0) _saveTimer.Start();
+        if (_dirty.Count > 0 && Screen != TestScreen.Submitted) _saveTimer.Start();
     }
 
     // ---------- Timer ----------

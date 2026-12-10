@@ -39,12 +39,15 @@ public sealed class ApiClient
     // ---------- Auth ----------
 
     public Task<SessionDto> LoginAsync(string username, string password, string? workstationId) =>
-        SendAsync<SessionDto>(HttpMethod.Post, "api/v1/auth/sessions", new LoginRequest(username, password, workstationId), signIn: true);
+        SendAsync<SessionDto>(HttpMethod.Post, "api/v1/auth/sessions", new LoginRequest(username, password, workstationId), signIn: true, retry: false);
 
     public async Task LogoutAsync()
     {
-        try { await SendAsync<object?>(HttpMethod.Delete, "api/v1/auth/sessions/current", null); }
-        catch (Exception) { /* signing out locally is enough when the server is gone */ }
+        // Bounded: signing out locally is enough when the server is gone.
+        var call = SendAsync<object?>(HttpMethod.Delete, "api/v1/auth/sessions/current", null, retry: false);
+        try { await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(3))); }
+        catch (Exception) { }
+        _ = call.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
         SetToken(null);
     }
 
@@ -94,7 +97,7 @@ public sealed class ApiClient
         SendAsync<StartResponse>(HttpMethod.Post, $"api/v1/appointments/{id}/start", new StartRequest(version, workstationId), idempotencyKey: key);
 
     public Task<CaseDto> ReportInvalidIdAsync(Guid id, string reason) =>
-        SendAsync<CaseDto>(HttpMethod.Post, $"api/v1/appointments/{id}/cases", new ReportCaseRequest(reason));
+        SendAsync<CaseDto>(HttpMethod.Post, $"api/v1/appointments/{id}/cases", new ReportCaseRequest(reason), retry: false);
 
     // ---------- Test attempts ----------
 
@@ -113,7 +116,7 @@ public sealed class ApiClient
 
     // ---------- Plumbing ----------
 
-    private Task<T> SendAsync<T>(HttpMethod method, string url, object? body, string? idempotencyKey = null, bool signIn = false) =>
+    private Task<T> SendAsync<T>(HttpMethod method, string url, object? body, string? idempotencyKey = null, bool signIn = false, bool retry = true) =>
         SendRawAsync<T>(() =>
         {
             var msg = new HttpRequestMessage(method, url);
@@ -121,7 +124,7 @@ public sealed class ApiClient
             // The same key is reused on the automatic resend, so the server applies the change once.
             if (idempotencyKey is not null) msg.Headers.Add("Idempotency-Key", idempotencyKey);
             return msg;
-        }, signIn);
+        }, signIn, retry);
 
     private Task<T> SendRawAsync<T>(HttpRequestMessage message) => SendRawAsync<T>(() => message, false, retry: false);
 

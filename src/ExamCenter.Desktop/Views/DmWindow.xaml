@@ -142,7 +142,7 @@
             </DataGrid>
             <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="No appointments match your filters." Foreground="#666" Margin="0,40,0,0"
                        HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"
-                       Visibility="{Binding HasSelection, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
+                       Visibility="{Binding HasRows, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
         </Grid>
     </DockPanel>
 </Window>

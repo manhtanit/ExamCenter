@@ -36,7 +36,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _services?.Dispose();
-        _demo?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(5));
+        if (_demo is { } demo) Task.Run(() => demo.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
         base.OnExit(e);
     }
 

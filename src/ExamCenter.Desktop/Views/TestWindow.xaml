@@ -80,6 +80,7 @@
     </Window.Resources>
     <!-- Proctor exit (permission and site procedure apply). -->
     <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CancelSubmitCommand}"/>
         <KeyBinding Modifiers="Ctrl+Shift" Key="F12" Command="{Binding CloseTestCommand}"/>
     </Window.InputBindings>
 
@@ -315,7 +316,7 @@
                     <TextBlock Text="Submit test?" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
                     <TextBlock Text="{Binding SubmitPrompt}" TextWrapping="Wrap" Margin="0,0,0,18"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="Continue Test" Style="{StaticResource TestButton}" Command="{Binding CancelSubmitCommand}" IsCancel="True"
+                        <Button Content="Continue Test" Style="{StaticResource TestButton}" Command="{Binding CancelSubmitCommand}"
                                 c:Behaviors.FocusWhen="{Binding IsConfirmingSubmit}"/>
                         <Button Content="Submit Test" Style="{StaticResource TestPrimaryButton}" Command="{Binding SubmitCommand}" Margin="8,0,0,0"/>
                     </StackPanel>

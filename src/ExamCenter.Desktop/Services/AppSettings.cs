@@ -34,8 +34,9 @@ public sealed class AppSettings
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
 
+        // A configured server URL always wins; demo mode only without one, or with --demo.
         var url = Arg("--server") ?? config["Server:Url"] ?? "";
-        var demo = args.Contains("--demo") || (Arg("--server") is null && (bool.TryParse(config["Server:Demo"], out var d) ? d : string.IsNullOrWhiteSpace(url)));
+        var demo = args.Contains("--demo");
         return new AppSettings
         {
             ServerUrl = url,

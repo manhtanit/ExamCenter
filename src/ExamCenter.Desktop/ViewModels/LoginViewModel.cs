@@ -77,6 +77,7 @@ public sealed partial class LoginViewModel(
     // × on the splash behaves like Exit.
     protected override bool CanClose()
     {
+        if (navigator.IsExiting) return true;
         navigator.Exit();
         return true;
     }

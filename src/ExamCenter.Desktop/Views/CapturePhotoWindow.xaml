@@ -14,6 +14,9 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CancelCommand}"/>
+    </Window.InputBindings>
     <StackPanel>
         <!-- 4:3 preview with dark bands top and bottom -->
         <Border Background="#0E0E0E" Padding="0,12">
@@ -32,7 +35,7 @@
                 </StackPanel>
             </Button>
             <Button Content="_Use this photo" Command="{Binding UsePhotoCommand}" Margin="6,0,0,0" IsDefault="True"/>
-            <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" Margin="6,0,0,0"/>
+            <Button Content="Cancel" Command="{Binding CancelCommand}" Margin="6,0,0,0"/>
         </StackPanel>
         <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" MaxWidth="420" Margin="10,0,10,10"
                    Visibility="{Binding ErrorText, Converter={StaticResource VisibleWhen}}"/>

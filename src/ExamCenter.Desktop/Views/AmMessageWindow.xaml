@@ -16,6 +16,9 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CancelCommand}"/>
+    </Window.InputBindings>
     <StackPanel Margin="14,14,14,12">
         <DockPanel>
             <Border DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="13" Background="#1E5AA8" Margin="0,0,12,0" VerticalAlignment="Top"
@@ -31,9 +34,8 @@
                      TextWrapping="Wrap" AcceptsReturn="False" VerticalContentAlignment="Top"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button x:Name="OkButton" Content="{Binding OkText}" Command="{Binding OkCommand}" IsDefault="True" MinWidth="72"
-                    IsCancel="{Binding HasCancel, Converter={StaticResource Not}}"/>
-            <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" IsCancel="True" MinWidth="72" Margin="8,0,0,0"
+            <Button x:Name="OkButton" Content="{Binding OkText}" Command="{Binding OkCommand}" IsDefault="True" MinWidth="72"/>
+            <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}" MinWidth="72" Margin="8,0,0,0"
                     Visibility="{Binding HasCancel, Converter={StaticResource VisibleWhen}}"/>
         </StackPanel>
     </StackPanel>

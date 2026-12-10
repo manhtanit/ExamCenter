@@ -54,6 +54,9 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private readonly AppNavigator _navigator;
     private List<AppointmentDto> _loaded = [];
     private bool _initialized;
+    private bool _rebuilding;
+    private int _countsVersion;
+    private int _listVersion;
 
     public ScheduleViewModel(ApiClient api, SessionState session, DialogService dialogs, AppNavigator navigator)
     {
@@ -104,6 +107,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
 
     async partial void OnSelectedRowChanged(ScheduleRow? value)
     {
+        if (_rebuilding) return;
         Phone = "";
         if (value is null || !_session.Has(Permissions.AdmissionsPhone, value.Appointment.RoomId)) return;
         try
@@ -118,8 +122,8 @@ public sealed partial class ScheduleViewModel : ObservableObject
     public async Task ActivateAsync()
     {
         if (_initialized) return;
+        if (!await LoadCountsAsync()) return; // retried on the next activation / F5
         _initialized = true;
-        await LoadCountsAsync();
         var today = _session.SiteNow.Date;
         var cell = Rows.SelectMany(r => r.Cells).Where(c => c.Date == today && c.Count > 0).OrderBy(c => c.Hour).FirstOrDefault()
                    ?? Rows.SelectMany(r => r.Cells).FirstOrDefault(c => c.Date == today && c.Hour == Math.Clamp(_session.SiteNow.Hour, FirstHour, LastHour));
@@ -179,6 +183,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
     [RelayCommand]
     public async Task RefreshAsync()
     {
+        if (!_initialized) { await ActivateAsync(); return; }
         var keep = SelectedRow?.Id;
         await LoadCountsAsync();
         await LoadAppointmentsAsync(keep);
@@ -245,23 +250,29 @@ public sealed partial class ScheduleViewModel : ObservableObject
         }
     }
 
-    private async Task LoadCountsAsync()
+    /// <summary>Loads the grid counts; a newer call (week changed again) discards older results.</summary>
+    private async Task<bool> LoadCountsAsync()
     {
+        var version = ++_countsVersion;
         try
         {
             var counts = await _api.HourCountsAsync(Formats.Date(WeekStart));
+            if (version != _countsVersion) return true;
             foreach (var cell in Rows.SelectMany(r => r.Cells))
                 cell.Count = counts.FirstOrDefault(c => c.Date == Formats.Date(cell.Date) && c.Hour == cell.Hour)?.Count ?? 0;
             Message = "";
+            return true;
         }
         catch (Exception ex) when (ex is ApiCallException or ServerUnavailableException)
         {
             Message = ex.Message;
+            return false;
         }
     }
 
     private async Task LoadAppointmentsAsync(Guid? keepSelection)
     {
+        var version = ++_listVersion;
         IsBusy = true;
         try
         {
@@ -272,6 +283,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
                 page = await _api.AppointmentsAsync(date: Formats.Date(SelectedCell.Date), hour: SelectedCell.Hour);
             else
                 page = new PagedResult<AppointmentDto>([], 0, 1, 0);
+            if (version != _listVersion) return; // a newer load is in flight
             _loaded = page.Items.ToList();
             Message = "";
             RebuildRows(keepSelection);
@@ -302,6 +314,8 @@ public sealed partial class ScheduleViewModel : ObservableObject
         var list = sorted.ThenBy(x => x.i).Select(x => x.a).ToList();
         if (!Ascending) list.Reverse();
 
+        var before = SelectedRow?.Id;
+        _rebuilding = true;
         Appointments.Clear();
         DateTime? previousSlot = null;
         foreach (var a in list)
@@ -312,5 +326,9 @@ public sealed partial class ScheduleViewModel : ObservableObject
             previousSlot = slot;
         }
         SelectedRow = Appointments.FirstOrDefault(r => r.Id == keepSelection) ?? Appointments.FirstOrDefault();
+        _rebuilding = false;
+        if (SelectedRow?.Id != before) OnSelectedRowChanged(SelectedRow);
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(ExamText));
     }
 }

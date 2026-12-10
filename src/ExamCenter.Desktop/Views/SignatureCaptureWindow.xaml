@@ -16,6 +16,7 @@
     </Window.Resources>
     <!-- Simulated pad only: Ctrl+Shift+N = not ready, Ctrl+Shift+D = unplug / replug. -->
     <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CancelCommand}"/>
         <KeyBinding Modifiers="Ctrl+Shift" Key="N" Command="{Binding SimulateNotReadyCommand}"/>
         <KeyBinding Modifiers="Ctrl+Shift" Key="D" Command="{Binding SimulateUnplugCommand}"/>
     </Window.InputBindings>
@@ -25,7 +26,7 @@
                 <Button Content="Options" IsEnabled="False" Margin="0,0,6,0"/>
                 <Button Content="OK" Command="{Binding OkCommand}" IsDefault="True" Margin="0,0,6,0"/>
                 <Button Content="C_lear" Command="{Binding ClearCommand}" Margin="0,0,6,0"/>
-                <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True"/>
+                <Button Content="Cancel" Command="{Binding CancelCommand}"/>
             </UniformGrid>
         </Border>
         <StackPanel Margin="10,10,10,8">

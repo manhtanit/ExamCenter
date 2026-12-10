@@ -76,8 +76,13 @@ public sealed class AppNavigator
     }
 
     /// <summary>Deferred so it is safe to call from a window's Closing handler.</summary>
+    /// <summary>True once the app is shutting down: windows close without asking again.</summary>
+    public bool IsExiting { get; private set; }
+
     public void Exit() => Application.Current.Dispatcher.BeginInvoke(async () =>
     {
+        if (IsExiting) return;
+        IsExiting = true;
         if (_session.Current is not null)
         {
             await _api.LogoutAsync();
@@ -93,9 +98,15 @@ public sealed class AppNavigator
     {
         if (_endingSession || _session.Current is null) return;
         _endingSession = true;
-        _dialogs.Info(Area.Am, "Exam Center", "Your session has ended. Sign in again.", DialogIcon.Warning);
-        await SignOutAsync();
-        _endingSession = false;
+        try
+        {
+            _dialogs.Info(_areaWindow is DmWindow ? Area.Dm : Area.Am, "Exam Center", "Your session has ended. Sign in again.", DialogIcon.Warning);
+            await SignOutAsync();
+        }
+        finally
+        {
+            _endingSession = false;
+        }
     }
 
     private static void CloseQuietly(Window? w)

@@ -31,6 +31,7 @@ public partial class AudioPlayer
         Stop();
         Media.Source = Source;
         PlayButton.IsEnabled = Source is not null;
+        if (Source is not null) Media.Pause(); // Manual mode: opens the media so the duration is known before Play
         TimeText.Text = "0:00 / 0:00";
         Position.Value = 0;
     }

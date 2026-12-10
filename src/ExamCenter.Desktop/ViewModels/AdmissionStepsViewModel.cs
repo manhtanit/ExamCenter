@@ -123,7 +123,12 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
     }
 
     [RelayCommand]
-    private void SelectStep(AdmissionStep step) => CurrentStep = step;
+    private void SelectStep(AdmissionStep step)
+    {
+        // Selecting step 4 again (after cancelling the pad) reopens it.
+        if (step == CurrentStep && step.Number == 4 && !step.IsComplete) CaptureSignatureCommand.Execute(null);
+        CurrentStep = step;
+    }
 
     [RelayCommand(CanExecute = nameof(CanNextStep))]
     private void NextStep()

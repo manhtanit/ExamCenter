@@ -17,6 +17,8 @@ public abstract class WindowViewModel : ObservableObject
     {
         _window = window;
         _modal = modal;
+        _closed = false;
+        _closingByRequest = false;
         window.DataContext = this;
         window.Loaded += (_, _) => OnLoaded();
         window.Closing += (_, e) =>
@@ -33,6 +35,8 @@ public abstract class WindowViewModel : ObservableObject
     }
 
     protected Window? Window => _window;
+
+    public bool IsClosed => _closed;
 
     /// <summary>Closes the window; for a modal window <paramref name="result"/> becomes ShowDialog's result.</summary>
     protected void Close(bool? result = null)

@@ -36,23 +36,30 @@ public sealed partial class DmViewModel : WindowViewModel
     private List<AppointmentDto> _loaded = [];
     private DateTime _lastRefresh = DateTime.MinValue;
     private bool _busy;
+    private bool _refreshPending;
+    private bool _rebuilding;
+    private readonly bool _demo;
+    private readonly EventHandler _connectionChanged;
 
-    public DmViewModel(ApiClient api, SessionState session, AppNavigator navigator, DialogService dialogs)
+    public DmViewModel(ApiClient api, SessionState session, AppNavigator navigator, DialogService dialogs, AppSettings settings)
     {
+        _demo = settings.Demo;
         _api = api;
         _session = session;
         _navigator = navigator;
         _dialogs = dialogs;
         _date = session.SiteNow.Date;
         _timer.Tick += async (_, _) => await RefreshAsync();
-        api.ConnectionChanged += (_, _) => System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
+        _connectionChanged = (_, _) => System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
         {
             IsOffline = !_api.IsOnline;
             NotifyActions();
         });
+        api.ConnectionChanged += _connectionChanged;
     }
 
-    public string Title => "Appointment Selection";
+    public string Title => "Appointment Selection" + (_demo ? " — DEMO" : "");
+    public bool HasRows => Rows.Count > 0;
     public string UserText => _session.Username;
     public string AssetText => $"Asset: {_session.Current?.Workstation?.Id ?? "Unknown"}";
     public string RoomText => _session.Current?.Workstation?.RoomName ?? "All permitted rooms";
@@ -89,7 +96,7 @@ public sealed partial class DmViewModel : WindowViewModel
     async partial void OnSelectedRowChanged(DmRow? oldValue, DmRow? newValue)
     {
         NotifyActions();
-        if (oldValue?.Id == newValue?.Id && oldValue?.Appointment.PhotoEvidenceId == newValue?.Appointment.PhotoEvidenceId) return;
+        if (_rebuilding) return; // Rebuild reloads the photo itself when the selection really changed
         await LoadPhotoAsync();
     }
 
@@ -99,7 +106,11 @@ public sealed partial class DmViewModel : WindowViewModel
         await RefreshAsync();
     }
 
-    protected override void OnClosed() => _timer.Stop();
+    protected override void OnClosed()
+    {
+        _timer.Stop();
+        _api.ConnectionChanged -= _connectionChanged;
+    }
 
     // Returning to the window refreshes the list (at most every 5 s).
     protected override async void OnActivated()
@@ -110,8 +121,15 @@ public sealed partial class DmViewModel : WindowViewModel
     [RelayCommand]
     public async Task RefreshAsync()
     {
-        if (_busy) return;
+        if (IsClosed) return;
+        if (_busy)
+        {
+            // Run again when the current load finishes (e.g. the date changed meanwhile).
+            _refreshPending = true;
+            return;
+        }
         _busy = true;
+        _refreshPending = false;
         try
         {
             var page = await _api.AppointmentsAsync(date: Formats.Date(Date), roomId: _session.Current?.Workstation?.RoomId);
@@ -136,6 +154,7 @@ public sealed partial class DmViewModel : WindowViewModel
             _busy = false;
             NotifyActions();
         }
+        if (_refreshPending) await RefreshAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanMarkPresent))]
@@ -183,6 +202,7 @@ public sealed partial class DmViewModel : WindowViewModel
         _timer.Stop();
         var test = new TestViewModel(_api, _dialogs, started.AttemptId);
         _dialogs.ShowModal(new TestWindow(), test);
+        if (IsClosed) return; // signed out while the test was open
         _timer.Start();
         await RefreshAsync();
     }
@@ -250,9 +270,21 @@ public sealed partial class DmViewModel : WindowViewModel
             items = items.Where(a => $"{a.CandidateFirstName} {a.CandidateLastName}".Contains(term, StringComparison.OrdinalIgnoreCase));
         items = TimeAscending ? items.OrderBy(a => a.StartsAt) : items.OrderByDescending(a => a.StartsAt);
 
-        Rows.Clear();
-        foreach (var a in items) Rows.Add(new DmRow(a));
-        SelectedRow = Rows.FirstOrDefault(r => r.Id == keep) ?? Rows.FirstOrDefault();
+        var keepPhoto = SelectedRow?.Appointment.PhotoEvidenceId;
+        _rebuilding = true;
+        try
+        {
+            Rows.Clear();
+            foreach (var a in items) Rows.Add(new DmRow(a));
+            SelectedRow = Rows.FirstOrDefault(r => r.Id == keep) ?? Rows.FirstOrDefault();
+        }
+        finally
+        {
+            _rebuilding = false;
+        }
+        OnPropertyChanged(nameof(HasRows));
+        if (SelectedRow?.Id != keep || SelectedRow?.Appointment.PhotoEvidenceId != keepPhoto || (Photo is null && !PhotoFailed))
+            _ = LoadPhotoAsync();
     }
 
     private async Task LoadPhotoAsync()
