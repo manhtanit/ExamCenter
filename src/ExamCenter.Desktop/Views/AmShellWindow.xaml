@@ -51,24 +51,31 @@
     </Window.InputBindings>
 
     <DockPanel>
-        <Menu DockPanel.Dock="Top" Background="{StaticResource AmWindowBrush}" Padding="8,2" BorderBrush="#D0D0D0" BorderThickness="0,0,0,1">
-            <MenuItem Header="_File">
-                <MenuItem Header="_Sign Out" Command="{Binding SignOutCommand}"/>
-                <Separator/>
-                <MenuItem Header="E_xit" Command="{Binding ExitAppCommand}"/>
-            </MenuItem>
-            <MenuItem Header="_Services">
-                <MenuItem Header="_Schedule" Command="{Binding ShowScheduleCommand}"/>
-                <MenuItem Header="Exam _Monitor" Command="{Binding ShowMonitorCommand}"/>
-                <MenuItem Header="_Refresh" InputGestureText="F5" Command="{Binding RefreshCommand}"/>
-                <Separator Visibility="{Binding CanOpenDelivery, Converter={StaticResource VisibleWhen}}"/>
-                <MenuItem Header="_Delivery Manager" Command="{Binding OpenDeliveryCommand}"
-                          Visibility="{Binding CanOpenDelivery, Converter={StaticResource VisibleWhen}}"/>
-            </MenuItem>
-            <MenuItem Header="_Help">
-                <MenuItem Header="_About Exam Center" Command="{Binding AboutCommand}"/>
-            </MenuItem>
-        </Menu>
+        <Border DockPanel.Dock="Top" Background="{StaticResource AmWindowBrush}" BorderBrush="#D0D0D0" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Open Delivery Manager" Margin="6,2,8,2"
+                        Command="{Binding OpenDeliveryCommand}"
+                        Visibility="{Binding CanOpenDelivery, Converter={StaticResource VisibleWhen}}"/>
+                <Menu Background="{StaticResource AmWindowBrush}" Padding="8,2">
+                    <MenuItem Header="_File">
+                        <MenuItem Header="_Sign Out" Command="{Binding SignOutCommand}"/>
+                        <Separator/>
+                        <MenuItem Header="E_xit" Command="{Binding ExitAppCommand}"/>
+                    </MenuItem>
+                    <MenuItem Header="_Services">
+                        <MenuItem Header="_Schedule" Command="{Binding ShowScheduleCommand}"/>
+                        <MenuItem Header="Exam _Monitor" Command="{Binding ShowMonitorCommand}"/>
+                        <MenuItem Header="_Refresh" InputGestureText="F5" Command="{Binding RefreshCommand}"/>
+                        <Separator Visibility="{Binding CanOpenDelivery, Converter={StaticResource VisibleWhen}}"/>
+                        <MenuItem Header="_Delivery Manager" Command="{Binding OpenDeliveryCommand}"
+                                  Visibility="{Binding CanOpenDelivery, Converter={StaticResource VisibleWhen}}"/>
+                    </MenuItem>
+                    <MenuItem Header="_Help">
+                        <MenuItem Header="_About Exam Center" Command="{Binding AboutCommand}"/>
+                    </MenuItem>
+                </Menu>
+            </DockPanel>
+        </Border>
 
         <!-- Status bar: connection state and time of the last successful load. -->
         <Border DockPanel.Dock="Bottom" BorderBrush="#D0D0D0" BorderThickness="0,1,0,0" Padding="8,3">
