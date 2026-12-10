@@ -1,0 +1,322 @@
+using System.Net;
+using System.Net.Http.Json;
+using ExamCenter.Contracts;
+
+namespace ExamCenter.Server.Tests;
+
+public sealed class AuthTests
+{
+    [Fact]
+    public async Task Wrong_password_is_rejected_with_the_spec_message()
+    {
+        await using var app = await TestApp.StartAsync();
+        var res = await app.Anonymous().PostAsJsonAsync("/api/v1/auth/sessions", new LoginRequest("proctor.demo", "nope", null), ApiJson.Options);
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+        var err = await res.ErrorAsync();
+        Assert.Equal(ErrorCodes.InvalidCredentials, err.Code);
+        Assert.Equal("The user name or password is incorrect.", err.Message);
+    }
+
+    [Fact]
+    public async Task Login_returns_areas_from_permissions()
+    {
+        await using var app = await TestApp.StartAsync();
+        Assert.Equal([Areas.Admissions], (await app.LoginAsync("admissions.demo")).Session.Areas);
+        Assert.Equal([Areas.Delivery], (await app.LoginAsync("proctor.demo", "WS-02")).Session.Areas);
+        Assert.Equal([Areas.Admissions, Areas.Delivery], (await app.LoginAsync("supervisor.demo")).Session.Areas);
+    }
+
+    [Fact]
+    public async Task Requests_without_token_or_after_logout_get_401()
+    {
+        await using var app = await TestApp.StartAsync();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.Anonymous().GetAsync("/api/v1/appointments")).StatusCode);
+
+        var (client, _) = await app.LoginAsync("admissions.demo");
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/api/v1/auth/sessions/current")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/appointments")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Session_expires()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (client, _) = await app.LoginAsync("admissions.demo");
+        app.Clock.Advance(TimeSpan.FromHours(13));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/appointments")).StatusCode);
+    }
+}
+
+public sealed class PermissionTests
+{
+    [Fact]
+    public async Task Proctor_only_sees_their_room()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (proctor, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var page = await (await proctor.GetAsync("/api/v1/appointments?date=2026-11-20")).ReadAsync<PagedResult<AppointmentDto>>();
+        Assert.NotEmpty(page.Items);
+        Assert.All(page.Items, a => Assert.Equal("Room 02", a.RoomName));
+
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var nguyen = await am.FindAsync("Nguyen"); // Room 01
+        Assert.Equal(HttpStatusCode.NotFound, (await proctor.GetAsync($"/api/v1/appointments/{nguyen.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admissions_account_cannot_mark_present_and_proctor_cannot_admit()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
+
+        var chen = await am.FindAsync("Chen"); // Admitted
+        var res = await am.PostJsonAsync($"/api/v1/appointments/{chen.Id}/mark-present", new VersionedRequest(chen.Version));
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+
+        var jordan = await dm.FindAsync("Jordan"); // Prepared
+        var content = new ByteArrayContent(HttpExtensions.Png);
+        content.Headers.ContentType = new("image/png");
+        Assert.Equal(HttpStatusCode.Forbidden, (await dm.PostAsync($"/api/v1/appointments/{jordan.Id}/evidence?kind=photo", content)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Phone_is_only_returned_with_phone_permission()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var jordan = await am.FindAsync("Jordan");
+        Assert.NotNull((await (await am.GetAsync($"/api/v1/appointments/{jordan.Id}")).ReadAsync<AppointmentDetailDto>()).Phone);
+        Assert.Null((await (await dm.GetAsync($"/api/v1/appointments/{jordan.Id}")).ReadAsync<AppointmentDetailDto>()).Phone);
+    }
+}
+
+public sealed class ScheduleTests
+{
+    [Fact]
+    public async Task Hour_counts_match_the_filtered_list()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var counts = await (await am.GetAsync("/api/v1/appointments/hour-counts?weekStart=2026-11-15")).ReadAsync<List<HourCountDto>>();
+        Assert.Contains(counts, c => c is { Date: "2026-11-20", Hour: 15, Count: 4 });
+        foreach (var c in counts)
+        {
+            var page = await (await am.GetAsync($"/api/v1/appointments?date={c.Date}&hour={c.Hour}")).ReadAsync<PagedResult<AppointmentDto>>();
+            Assert.Equal(c.Count, page.Total);
+        }
+    }
+
+    [Fact]
+    public async Task Ccid_filter_and_local_times()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var page = await (await am.GetAsync("/api/v1/appointments?weekStart=2026-11-15&ccid=CC100246")).ReadAsync<PagedResult<AppointmentDto>>();
+        var only = Assert.Single(page.Items);
+        Assert.Equal("Nguyễn", only.NativeLastName);
+        Assert.Equal("2026-11-20T16:30", only.LocalStart);
+    }
+}
+
+public sealed class TransitionTests
+{
+    [Fact]
+    public async Task Full_flow_across_two_workstations()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo", "WS-01");
+        var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
+
+        var jordan = await am.FindAsync("Jordan");
+        Assert.Equal(AppointmentStatus.Scheduled, jordan.Status);
+        var admitted = await am.AdmitAsync(jordan);
+        Assert.Equal(AppointmentStatus.Admitted, admitted.Status);
+
+        // DM sees it on the next refresh, with the photo.
+        var seen = await dm.FindAsync("Jordan");
+        Assert.Equal(AppointmentStatus.Admitted, seen.Status);
+        var photo = await dm.GetAsync($"/api/v1/appointments/{seen.Id}/evidence/{seen.PhotoEvidenceId}");
+        Assert.Equal(HttpStatusCode.OK, photo.StatusCode);
+        Assert.Equal(HttpExtensions.Png, await photo.Content.ReadAsByteArrayAsync());
+
+        var present = await (await dm.PostJsonAsync($"/api/v1/appointments/{seen.Id}/mark-present", new VersionedRequest(seen.Version))).ReadAsync<AppointmentDto>();
+        Assert.Equal(AppointmentStatus.Present, present.Status);
+
+        var start = await (await dm.PostJsonAsync($"/api/v1/appointments/{seen.Id}/start", new StartRequest(present.Version, "WS-02"))).ReadAsync<StartResponse>();
+        Assert.Equal(AppointmentStatus.Started, start.Appointment.Status);
+        Assert.Equal("WS-02", start.Appointment.WorkstationId);
+        Assert.Equal(app.Clock.Now.AddMinutes(120), start.ExpiresAt);
+
+        // Resending Start returns the same attempt, never a second one.
+        var again = await (await dm.PostJsonAsync($"/api/v1/appointments/{seen.Id}/start", new StartRequest(present.Version, "WS-02"))).ReadAsync<StartResponse>();
+        Assert.Equal(start.AttemptId, again.AttemptId);
+    }
+
+    [Fact]
+    public async Task Admit_requires_all_steps_and_evidence()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var jordan = await am.FindAsync("Jordan");
+        var photo = await am.UploadAsync(jordan.Id, EvidenceKinds.Photo);
+
+        var missingStep = new AdmitRequest(jordan.Version, [1, 2, 3, 4, 5, 6], true, true, photo.EvidenceId, Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await am.PostJsonAsync($"/api/v1/appointments/{jordan.Id}/admit", missingStep)).StatusCode);
+
+        var noSignature = new AdmitRequest(jordan.Version, [1, 2, 3, 4, 5, 6, 7], true, true, photo.EvidenceId, Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await am.PostJsonAsync($"/api/v1/appointments/{jordan.Id}/admit", noSignature)).StatusCode);
+
+        var rao = await am.FindAsync("Rao"); // not deliverable
+        var p = await am.UploadAsync(rao.Id, EvidenceKinds.Photo);
+        var s = await am.UploadAsync(rao.Id, EvidenceKinds.Signature);
+        var res = await am.PostJsonAsync($"/api/v1/appointments/{rao.Id}/admit", new AdmitRequest(rao.Version, [1, 2, 3, 4, 5, 6, 7], true, true, p.EvidenceId, s.EvidenceId));
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_workstations_updating_the_same_appointment_make_one_transition()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (dm1, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var (dm2, _) = await app.LoginAsync("supervisor.demo", "WS-03");
+        var chen = await dm1.FindAsync("Chen");
+
+        var results = await Task.WhenAll(
+            dm1.PostJsonAsync($"/api/v1/appointments/{chen.Id}/mark-present", new VersionedRequest(chen.Version)),
+            dm2.PostJsonAsync($"/api/v1/appointments/{chen.Id}/mark-present", new VersionedRequest(chen.Version)));
+
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.OK);
+        var loser = Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
+        var err = await loser.ErrorAsync();
+        Assert.Equal(ErrorCodes.VersionConflict, err.Code);
+        Assert.Equal(AppointmentStatus.Present, err.Current!.Status);
+    }
+
+    [Fact]
+    public async Task Resend_with_same_idempotency_key_returns_the_first_result()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var chen = await dm.FindAsync("Chen");
+
+        var first = await (await dm.PostJsonAsync($"/api/v1/appointments/{chen.Id}/mark-present", new VersionedRequest(chen.Version), "key-1")).ReadAsync<AppointmentDto>();
+        var resend = await dm.PostJsonAsync($"/api/v1/appointments/{chen.Id}/mark-present", new VersionedRequest(chen.Version), "key-1");
+        Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
+        Assert.Equal(first, await resend.ReadAsync<AppointmentDto>());
+        Assert.Equal(first.Version, (await dm.FindAsync("Chen")).Version);
+    }
+
+    [Fact]
+    public async Task Revoke_returns_to_prepared_and_leaves_the_DM_queue()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var chen = await am.FindAsync("Chen");
+        var revoked = await (await am.PostJsonAsync($"/api/v1/appointments/{chen.Id}/revoke-admission", new VersionedRequest(chen.Version))).ReadAsync<AppointmentDto>();
+        Assert.Equal(AppointmentStatus.Scheduled, revoked.Status);
+        Assert.Null(revoked.PhotoEvidenceId);
+
+        var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var queue = await (await dm.GetAsync("/api/v1/appointments?date=2026-11-20&status=ADMITTED,PRESENT")).ReadAsync<PagedResult<AppointmentDto>>();
+        Assert.DoesNotContain(queue.Items, a => a.Id == chen.Id);
+
+        // Revoking again (stale version / wrong state) is refused.
+        var again = await am.PostJsonAsync($"/api/v1/appointments/{chen.Id}/revoke-admission", new VersionedRequest(revoked.Version));
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Start_needs_a_workstation_in_the_same_room()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (dm, _) = await app.LoginAsync("supervisor.demo");
+        var green = await dm.FindAsync("Green"); // Present, Room 02
+        var res = await dm.PostJsonAsync($"/api/v1/appointments/{green.Id}/start", new StartRequest(green.Version, "WS-01"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, res.StatusCode);
+        Assert.Equal(AppointmentStatus.Present, (await dm.FindAsync("Green")).Status);
+    }
+
+    [Fact]
+    public async Task Report_invalid_id_creates_a_case_without_changing_status()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var rivera = await am.FindAsync("Rivera");
+        var c = await (await am.PostJsonAsync($"/api/v1/appointments/{rivera.Id}/cases", new ReportCaseRequest("ID expired"))).ReadAsync<CaseDto>();
+        Assert.Equal("ID expired", c.Reason);
+        var after = await am.FindAsync("Rivera");
+        Assert.Equal(AppointmentStatus.Scheduled, after.Status);
+        Assert.Equal(rivera.Version, after.Version);
+    }
+}
+
+public sealed class AttemptTests
+{
+    private static async Task<(HttpClient Dm, StartResponse Start)> StartGreenAsync(TestApp app)
+    {
+        var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var green = await dm.FindAsync("Green");
+        var start = await (await dm.PostJsonAsync($"/api/v1/appointments/{green.Id}/start", new StartRequest(green.Version, null))).ReadAsync<StartResponse>();
+        return (dm, start);
+    }
+
+    [Fact]
+    public async Task Answers_are_saved_and_reloaded_with_forward_only_revisions()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (dm, start) = await StartGreenAsync(app);
+        var url = $"/api/v1/test-attempts/{start.AttemptId}";
+
+        var attempt = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
+        Assert.Equal(9, attempt.Content.Sections.Count);
+        Assert.Equal("OPEN", attempt.Status);
+
+        await (await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("1", 2), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        var stale = await (await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("0", 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        Assert.Equal(2, stale.Revision);
+
+        var reloaded = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
+        Assert.Equal("1", Assert.Single(reloaded.Answers).Value);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await dm.PutAsJsonAsync($"{url}/answers/nope", new SaveAnswerRequest("x", 1), ApiJson.Options)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await dm.GetAsync($"{url}/assets/section1.mp3")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await dm.GetAsync($"{url}/assets/..%2Fform.json")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Submit_locks_answers_and_moves_the_appointment_to_submitted()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (dm, start) = await StartGreenAsync(app);
+        var url = $"/api/v1/test-attempts/{start.AttemptId}";
+
+        var submitted = await (await dm.PostAsync($"{url}/submit", null)).ReadAsync<SubmitResponse>();
+        Assert.Equal("SUBMITTED", submitted.Status);
+        var twice = await (await dm.PostAsync($"{url}/submit", null)).ReadAsync<SubmitResponse>();
+        Assert.Equal(submitted.SubmittedAt, twice.SubmittedAt);
+
+        var res = await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("1", 1), ApiJson.Options);
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal(AppointmentStatus.Submitted, (await dm.FindAsync("Green")).Status);
+    }
+
+    [Fact]
+    public async Task Time_up_locks_the_attempt_on_saved_answers()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (dm, start) = await StartGreenAsync(app);
+        var url = $"/api/v1/test-attempts/{start.AttemptId}";
+        await (await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("2", 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+
+        app.Clock.Advance(TimeSpan.FromMinutes(121));
+        var res = await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("0", 2), ApiJson.Options);
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+
+        var attempt = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
+        Assert.Equal("SUBMITTED", attempt.Status);
+        Assert.Equal(start.ExpiresAt, attempt.SubmittedAt);
+        Assert.Equal("2", Assert.Single(attempt.Answers).Value);
+    }
+}

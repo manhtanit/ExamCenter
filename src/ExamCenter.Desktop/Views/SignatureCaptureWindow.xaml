@@ -1,0 +1,55 @@
+<Window x:Class="ExamCenter.Desktop.Views.SignatureCaptureWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:ExamCenter.Desktop.ViewModels"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SignaturePadViewModel}"
+        Title="Signature Capture Pad" SizeToContent="WidthAndHeight" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{DynamicResource AmWindow}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Themes/Am.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <!-- Simulated pad only: Ctrl+Shift+N = not ready, Ctrl+Shift+D = unplug / replug. -->
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="N" Command="{Binding SimulateNotReadyCommand}"/>
+        <KeyBinding Modifiers="Ctrl+Shift" Key="D" Command="{Binding SimulateUnplugCommand}"/>
+    </Window.InputBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="#C8C8C8" BorderThickness="0,1,0,0" Padding="8">
+            <UniformGrid Rows="1" Columns="4">
+                <Button Content="Options" IsEnabled="False" Margin="0,0,6,0"/>
+                <Button Content="OK" Command="{Binding OkCommand}" IsDefault="True" Margin="0,0,6,0"/>
+                <Button Content="C_lear" Command="{Binding ClearCommand}" Margin="0,0,6,0"/>
+                <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True"/>
+            </UniformGrid>
+        </Border>
+        <StackPanel Margin="10,10,10,8">
+            <TextBlock Text="{Binding Name}" Margin="0,0,0,8"/>
+            <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="_Retry" Command="{Binding RetryCommand}" MinWidth="60"
+                        Visibility="{Binding ShowRetry, Converter={StaticResource VisibleWhen}}"/>
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <Border BorderBrush="#808080" BorderThickness="1" Background="White" Width="420" Height="240">
+                <Grid>
+                    <InkCanvas Strokes="{Binding Strokes}" Background="White" IsEnabled="{Binding CanSign}" Cursor="Pen"
+                               AutomationProperties.Name="Signature area">
+                        <InkCanvas.DefaultDrawingAttributes>
+                            <DrawingAttributes Color="#1B2433" Width="2.2" Height="2.2" FitToCurve="True"/>
+                        </InkCanvas.DefaultDrawingAttributes>
+                    </InkCanvas>
+                    <Border Background="#C8FFFFFF" Visibility="{Binding CanSign, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}" IsHitTestVisible="False"/>
+                </Grid>
+            </Border>
+            <CheckBox Content="Signature matches the identification document" IsChecked="{Binding Matches}" Margin="2,10,0,0"
+                      IsEnabled="{Binding CanSign}"/>
+            <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" MaxWidth="420" Margin="0,8,0,0"
+                       Visibility="{Binding ErrorText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Assertive"/>
+        </StackPanel>
+    </DockPanel>
+</Window>

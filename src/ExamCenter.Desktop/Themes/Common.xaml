@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:ExamCenter.Desktop.Controls">
+    <c:VisibleWhenConverter x:Key="VisibleWhen"/>
+    <c:InverseBoolConverter x:Key="Not"/>
+    <c:EqualsConverter x:Key="EqualsTo"/>
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#20704B"/>
+    <SolidColorBrush x:Key="ErrorBrush" Color="#A52137"/>
+    <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="#FFF2F3"/>
+
+    <!-- "EC" app mark used in title bars. -->
+    <DataTemplate x:Key="AppMark">
+        <Border Width="19" Height="15" Background="#F4F4F4" BorderBrush="#9A9A9A" BorderThickness="1">
+            <TextBlock Text="EC" FontSize="9" FontWeight="Bold" Foreground="#333" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+    </DataTemplate>
+</ResourceDictionary>

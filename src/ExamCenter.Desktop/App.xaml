@@ -1,0 +1,7 @@
+<Application x:Class="ExamCenter.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <!-- Each area window merges its own theme (Themes/Am.xaml, Dm.xaml, Test.xaml); nothing global here. -->
+    <Application.Resources/>
+</Application>

@@ -1,0 +1,99 @@
+:root {
+  --ec-accent: #1e5aa8;
+  --ec-accent-dark: #174783;
+  --ec-canvas: #eef2f6;
+  --ec-panel: #fff;
+  --ec-surface: #f5f7fa;
+  --ec-border: #cdd7e2;
+  --ec-text: #182737;
+  --ec-muted: #526477;
+  --ec-selected: #e0edfb;
+  --ec-focus: #087c9d;
+  --ec-success: #20704b;
+  --ec-danger: #a52137;
+  --ec-danger-bg: #fff2f3;
+  --ec-font: "Segoe UI", "Open Sans", Arial, sans-serif;
+}
+body.ec-app { background:var(--ec-canvas); color:var(--ec-text); font-family:var(--ec-font); }
+.ec-app main.window,.ec-app main.ec-window { background:var(--ec-panel); color:var(--ec-text); border:1px solid var(--ec-border);border-radius:6px;padding:0;box-shadow:none;overflow:hidden; }
+.ec-app .caption,.ec-app .dialog-title { background:var(--ec-accent); color:white; border:0; padding:0 10px; min-height:32px; font-size:13px; font-weight:600; }
+.ec-app .caption-mark,.ec-app .mark { background:#e8f1fd;color:var(--ec-accent-dark);border:0;border-radius:2px; }
+.ec-app .close,.ec-app .window-action { color:white;background:transparent;border:0;box-shadow:none;padding:0 6px;min-height:24px; }
+.ec-app .window-action:hover,.ec-app .close:hover { background:#FFFFFF30; }
+.ec-app .small-button,.ec-app .flat-button,.ec-app .classic-btn,.ec-app .dm-button,.ec-app .test-button,.ec-app .ec-button { background:var(--ec-panel);color:var(--ec-text);border:1px solid #a9bacb;border-radius:3px;box-shadow:none;padding:4px 10px;min-height:26px;font:inherit; }
+.ec-app .small-button.primary,.ec-app .flat-button.primary,.ec-app .dm-button.primary,.ec-app .test-button.primary,.ec-app .ec-button.primary { color:white;background:var(--ec-accent);border-color:var(--ec-accent); }
+.ec-app button:disabled,.ec-app button.primary:disabled { background:#edf1f4;color:#637387;border-color:#dbe3eb;cursor:default; }
+.ec-app :is(button,select,input,textarea,a,summary,[tabindex]:not([tabindex="-1"])):focus-visible { outline:2px solid var(--ec-focus);outline-offset:1px; }
+.ec-app dialog { background:var(--ec-panel);color:var(--ec-text);border:1px solid var(--ec-border);border-radius:6px;box-shadow:0 8px 24px #1b324633; }
+.ec-app dialog::backdrop { background:#1b30403a; }
+.ec-app .ec-notice { margin:0;padding:7px 9px;border:1px solid var(--ec-border);background:var(--ec-surface);color:var(--ec-muted); }
+.ec-app .ec-notice.error { background:var(--ec-danger-bg);color:var(--ec-danger);border-color:#ebbdc5; }
+.ec-app .ec-link { color:var(--ec-accent-dark); }
+
+/* Neutral AM surfaces. WPF uses the default Windows non-client chrome. */
+body.ec-app.am-light {
+  --ec-accent:#222222;
+  --ec-accent-dark:#222222;
+  --ec-canvas:#e8eaed;
+  --ec-panel:#ffffff;
+  --ec-surface:#eeeeee;
+  --ec-border:#c6c6c6;
+  --ec-text:#202020;
+  --ec-muted:#515151;
+  --ec-selected:#e7e7e7;
+  --ec-focus:#2b669a;
+  --ec-font:Tahoma, Arial, sans-serif;
+}
+.ec-app.am-light :is(main.window,main.ec-window,dialog) {
+  background:#eeeeee;
+  border:1px solid #bcbcbc;
+  border-radius:5px;
+  box-shadow:none;
+  padding:0;
+}
+.ec-app.am-light dialog {background:#fff;border-radius:8px;box-shadow:0 7px 20px #0002;}
+.ec-app.am-light dialog::backdrop {background:transparent}
+.ec-app.am-light :is(.caption,.dialog-title) {
+  display:flex;align-items:center;gap:6px;
+  background:#fafafa;color:#222;
+  height:29px;min-height:29px;padding:0 7px;
+  border-bottom:1px solid #d7d7d7;
+  font:12px "Segoe UI",Tahoma,Arial,sans-serif;
+}
+.ec-app.am-light :is(.mark,.caption-mark) {
+  color:#333;background:#ededed;border:1px solid #bcbcbc;border-radius:1px;
+}
+.ec-app.am-light .title-actions {display:flex;gap:1px;margin-left:auto}
+.ec-app.am-light :is(.close,.window-action) {
+  min-height:23px;height:23px;min-width:29px;padding:0 4px;
+  color:#222;background:transparent;border:0;box-shadow:none;font-size:14px;
+}
+.ec-app.am-light :is(.close,.window-action):hover {background:#e7e7e7}
+.ec-app.am-light :is(.small-button,.flat-button,.ec-button) {
+  background:#eeeeee;color:#202020;
+  border:1px solid #808080;border-top-color:#fafafa;border-left-color:#fafafa;
+  border-radius:0;box-shadow:none;font:inherit;
+}
+.ec-app.am-light :is(.small-button,.flat-button,.ec-button).primary:not(:disabled) {
+  color:#202020;background:#f3f3f3;border-color:#7796b4;
+}
+.ec-app.am-light button:disabled,.ec-app.am-light button.primary:disabled {
+  background:#eeeeee;color:#a0a0a0;border-color:#d2d2d2;
+  outline:none;box-shadow:none;
+}
+.ec-app.am-light :is(input[type="text"],input[type="date"],input[type="search"],select) {
+  background:#fff;border:1px solid #bcbcbc;border-radius:0;color:#202020;
+}
+.ec-app.am-light :is(.menus,.signature-actions,.am-controls) {background:#eeeeee;border-color:#c6c6c6;box-shadow:none}
+.ec-app.am-light :is(.list,.detail,.signature-area) {background:#fff;border:1px solid #c6c6c6;border-radius:0;box-shadow:none}
+.ec-app.am-light :is(.nav,.steps,.work) {background:#fff;color:#202020}
+.ec-app.am-light .instructions {background:#f7f7f7;color:#202020}
+.ec-app.am-light :is(.list,.times) th {background:#eeeeee;border:1px solid #d0d0d0}
+.ec-app.am-light .list tbody tr.selected,.ec-app.am-light .times .hour-active {background:#222222;color:#fff}
+.ec-app.am-light .list .unavailable {background:#f1f1f1;color:#737373}
+.ec-app.am-light .checkbox {border-radius:0;border-color:#8c8c8c}
+.ec-app.am-light .ec-notice.error {background:#fff2f3;color:#a52137;border-color:#d49eaa}
+.ec-app.am-light .info-mark {
+  display:inline-grid;place-items:center;margin-right:4px;width:15px;height:15px;
+  border-radius:50%;background:#2169a4;color:#fff;font:700 11px "Segoe UI",Tahoma,sans-serif;
+}

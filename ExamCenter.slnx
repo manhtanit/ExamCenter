@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ExamCenter.Contracts/ExamCenter.Contracts.csproj" />
+    <Project Path="src/ExamCenter.Server/ExamCenter.Server.csproj" />
+    <Project Path="src/ExamCenter.Api/ExamCenter.Api.csproj" />
+    <Project Path="src/ExamCenter.Desktop/ExamCenter.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExamCenter.Server.Tests/ExamCenter.Server.Tests.csproj" />
+  </Folder>
+</Solution>

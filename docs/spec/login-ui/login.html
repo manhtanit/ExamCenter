@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Center - Login</title>
+<link rel="stylesheet" href="login.css">
+<main class="login-stage">
+<section class="splash" aria-label="Exam Center startup">
+  <div class="splash-identity">
+    <span class="splash-mark" aria-hidden="true">EC</span>
+    <h1>Exam Center</h1>
+    <p>Admissions &amp; Delivery</p>
+  </div>
+  <div class="splash-progress" id="splash-progress" hidden aria-live="polite">
+    <span id="signing-label">Signing in…</span>
+    <progress aria-labelledby="signing-label"></progress>
+  </div>
+</section>
+<section class="dialog" aria-labelledby="dialog-title">
+  <header class="caption"><span id="dialog-title">Exam Center - Login</span><span class="brand-mark" aria-hidden="true">EC</span></header>
+  <form id="form" class="form" method="post">
+    <div class="form-grid">
+      <label class="field" for="username">Username:<input id="username" value="proctor.demo" autocomplete="username"></label>
+      <button type="submit" id="login" accesskey="l"><u>L</u>ogin</button>
+      <label class="field" for="password">Password:<input id="password" type="password" value="••••••••••••" autocomplete="off"></label>
+      <button type="button" id="exit">Exit</button>
+    </div>
+    <div id="login-message" class="message" role="status" aria-live="polite"></div>
+  </form>
+  <footer class="support"><button type="button" id="login-help">Login Help</button><span>Version 0.1.0</span></footer>
+</section>
+</main>
+<dialog id="login-info"><p id="login-info-copy"></p><form method="dialog"><button>OK</button></form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+function setLoginState(state){
+  const signing=state==='signing';
+  const error=state==='error'||state==='connection-error';
+  $('form').setAttribute('aria-busy',String(signing));
+  for(const id of ['username','password','login','exit'])$(id).disabled=signing;
+  $('splash-progress').hidden=!signing;
+  $('login-message').classList.toggle('error',error);
+  $('login-message').textContent=state==='error'?'The user name or password is incorrect.':state==='connection-error'?'Cannot connect to the test center server. Please try again.':'';
+}
+$('form').addEventListener('submit',event=>{
+  event.preventDefault();
+  setLoginState('signing');
+  setTimeout(()=>{setLoginState('error');$('password').value='';$('password').focus();},700);
+});
+for(const [id,message] of [['login-help','Contact your test center administrator for account help.'],['exit','Close this browser tab to exit the login preview.']]){
+  $(id).addEventListener('click',()=>{$('login-info-copy').textContent=message;$('login-info').showModal();});
+}
+const state=new URLSearchParams(location.search).get('state')||'';
+setLoginState(state);
+if(!state)$('password').focus();
+</script></html>

@@ -1,0 +1,14 @@
+# PostgreSQL for the test center server (development).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: examcenter
+      POSTGRES_USER: examcenter
+      POSTGRES_PASSWORD: examcenter
+    ports:
+      - "5432:5432"
+    volumes:
+      - examcenter-db:/var/lib/postgresql/data
+volumes:
+  examcenter-db:

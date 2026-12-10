@@ -1,0 +1,88 @@
+{
+  "code": "L3-ENG-PRACTICE",
+  "version": 1,
+  "title": "Level 3 English Practice",
+  "durationMinutes": 120,
+  "sections": [
+    {
+      "id": "s1", "number": 1, "skill": "Listening", "name": "Multiple choice",
+      "instruction": "Listen to the message and choose one answer.",
+      "audio": "section1.mp3", "audioPlayLimit": null,
+      "questions": [
+        { "id": "s1q1", "kind": "choice", "prompt": "Where will the workshop take place?",
+          "options": ["In the library basement", "On the second floor of the library", "In the main hall across the street"] }
+      ]
+    },
+    {
+      "id": "s2", "number": 2, "skill": "Listening and Writing", "name": "Dictation",
+      "instruction": "Listen once to the full sentence. Then listen to the pauses and write what you hear.",
+      "audio": "section2.mp3", "audioPlayLimit": null,
+      "questions": [
+        { "id": "s2q1", "kind": "text", "prompt": "Write the sentence in the answer box." }
+      ]
+    },
+    {
+      "id": "s3", "number": 3, "skill": "Listening", "name": "Complete the notes",
+      "instruction": "Listen to the recording and use no more than three words for each answer.",
+      "audio": "section3.mp3", "audioPlayLimit": null,
+      "questions": [
+        { "id": "s3q1", "kind": "short", "prompt": "Opening time on Saturday" },
+        { "id": "s3q2", "kind": "short", "prompt": "One type of thing visitors may bring besides their item" }
+      ]
+    },
+    {
+      "id": "s4", "number": 4, "skill": "Reading", "name": "Choose the missing word",
+      "instruction": "Read the notice and choose the option that completes it.",
+      "passage": "Please place all returned books on the trolley by the entrance. Do not put them directly on the shelves. A member of staff will ______ them first.",
+      "questions": [
+        { "id": "s4q1", "kind": "choice", "prompt": "Which word completes the notice?", "options": ["check", "lend", "advertise"] }
+      ]
+    },
+    {
+      "id": "s5", "number": 5, "skill": "Reading", "name": "Multiple choice",
+      "instruction": "Read the text and choose one answer.",
+      "passage": "When North Street closed to cars on Sundays, some shop owners expected fewer customers. After a month, several reported that people were staying longer, although deliveries had to be made on Saturdays instead.",
+      "questions": [
+        { "id": "s5q1", "kind": "choice", "prompt": "What happened after the street closed to cars on Sundays?",
+          "options": ["Deliveries became more frequent on Sundays.", "Customers spent more time in the area.", "The council decided to close the shops."] }
+      ]
+    },
+    {
+      "id": "s6", "number": 6, "skill": "Reading", "name": "Short answers",
+      "instruction": "Read the passage and give short answers to the questions.",
+      "passage": "The community pool will close for repairs in August. During that month, members can swim at East Gate Sports Centre without paying extra. Existing swimming lessons will move to Wednesday evenings.",
+      "questions": [
+        { "id": "s6q1", "kind": "short", "prompt": "Which centre can members use in August?" },
+        { "id": "s6q2", "kind": "short", "prompt": "When will swimming lessons take place?" }
+      ]
+    },
+    {
+      "id": "s7", "number": 7, "skill": "Reading", "name": "Complete the notes",
+      "instruction": "Read the notice and use no more than three words for each answer.",
+      "passage": "The council is opening a repair café in the old station building this Saturday. Volunteers will show visitors how to mend everyday objects. Each visitor may bring one small item. Places at the electrical table must be booked in advance.",
+      "questions": [
+        { "id": "s7q1", "kind": "short", "prompt": "Location of the repair café" },
+        { "id": "s7q2", "kind": "short", "prompt": "Table that requires an advance booking" }
+      ]
+    },
+    {
+      "id": "s8", "number": 8, "skill": "Writing", "name": "Write an email",
+      "instruction": "Write 90–120 words. Use the Section 7 notice to support your response.",
+      "passage": "The council is opening a repair café in the old station building this Saturday. Volunteers will show visitors how to mend everyday objects. Each visitor may bring one small item. Places at the electrical table must be booked in advance.",
+      "questions": [
+        { "id": "s8q1", "kind": "essay", "prompt": "Email a friend about the repair café. Explain what you would bring, what you hope to learn, and how you would prepare for your visit.",
+          "wordTarget": "90–120 words", "minWords": 90, "maxWords": 120 }
+      ]
+    },
+    {
+      "id": "s9", "number": 9, "skill": "Writing", "name": "Extended writing",
+      "instruction": "Choose one topic and write 150–200 words.",
+      "questions": [
+        { "id": "s9q1", "kind": "topic", "prompt": "Choose a topic",
+          "options": ["Write a review of a useful skill you learned outside school.", "Write an essay about whether towns should offer free repair workshops."] },
+        { "id": "s9q2", "kind": "essay", "prompt": "Write your response in the box below.",
+          "wordTarget": "150–200 words", "minWords": 150, "maxWords": 200 }
+      ]
+    }
+  ]
+}

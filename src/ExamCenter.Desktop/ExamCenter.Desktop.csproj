@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ExamCenter.Desktop</RootNamespace>
+    <AssemblyName>ExamCenter</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- Velopack must run before WPF starts, so Main lives in Program.cs. -->
+    <StartupObject>ExamCenter.Desktop.Program</StartupObject>
+    <!-- Unsigned for now: `dotnet run` starts through dotnet.exe (signed by Microsoft), which Smart App Control
+         blocks less often than an unsigned ExamCenter.exe. Remove once the MSI is code-signed. -->
+    <UseAppHost Condition="'$(RuntimeIdentifier)' == ''">false</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Server is referenced for demo mode only: the API runs in-process over SQLite. -->
+    <ProjectReference Include="..\ExamCenter.Contracts\ExamCenter.Contracts.csproj" />
+    <ProjectReference Include="..\ExamCenter.Server\ExamCenter.Server.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

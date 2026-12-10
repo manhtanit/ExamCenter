@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- API endpoints, EF Core model and services. Hosted by ExamCenter.Api (PostgreSQL)
+       and in-process by the desktop app in demo mode (SQLite). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ExamCenter.Contracts\ExamCenter.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Exam forms and seed media; copied next to every host. -->
+    <None Include="Content\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="Content" />
+  </ItemGroup>
+</Project>

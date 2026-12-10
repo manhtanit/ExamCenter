@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exam Center - AM Schedule</title><link rel="stylesheet" href="exam-center-ui.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;padding:18px;font:13px var(--ec-font)}
+.window{max-width:1150px;margin:auto;min-height:680px;display:flex;flex-direction:column}
+.caption,.menus{display:flex;align-items:center;gap:8px;padding:0 10px}.menus{height:27px;border-bottom:1px solid var(--ec-border)}
+.menus details{position:relative}.menus summary{cursor:pointer;padding:4px 7px;list-style:none}.menus summary::-webkit-details-marker{display:none}
+.menus details button{position:absolute;top:100%;left:0;z-index:2;white-space:nowrap}
+.workspace{display:grid;grid-template-columns:164px minmax(0,1fr);flex:1}.nav{padding:8px 5px;background:var(--ec-surface);border-right:1px solid var(--ec-border)}
+.nav button{width:100%;border:0;background:none;text-align:left;padding:8px 7px;color:var(--ec-text);font:inherit}
+.nav button[aria-current]{background:var(--ec-selected);font-weight:600}.nav .sub{padding-left:22px}
+.content{padding:10px;display:flex;flex-direction:column;min-width:0;gap:7px}
+.calendar{border:1px solid var(--ec-border);padding:5px 6px;background:var(--ec-surface)}
+.week-head{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-bottom:5px}.week-head p{margin:0;font-size:12px}
+.times{max-height:170px;overflow:auto;border:1px solid var(--ec-border)}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:4px 6px;border-bottom:1px solid #e1e7ef;text-align:left}th{background:var(--ec-surface);font-weight:600;white-space:nowrap}
+.times th,.times td{text-align:center;height:20px;padding:1px 4px;border-right:1px solid #e1e7ef}
+.times button{display:block;width:100%;background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:1px}
+.times .hour-active{background:var(--ec-accent);color:white;font-weight:600}.times thead{position:sticky;top:0}
+.searchline,.bottomline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.searchline input[type=text]{height:26px;border:1px solid var(--ec-border);border-radius:3px;padding:3px 5px;background:white}
+.list{border:1px solid var(--ec-border);min-height:155px;overflow:auto;flex:1}
+.list tbody tr{cursor:pointer}.list tbody tr.selected{background:var(--ec-selected);color:var(--ec-accent-dark)}
+.list .unavailable{color:var(--ec-muted);background:#f0f3f7}
+.list .ready{font-weight:600}
+.checkbox{display:inline-grid;place-items:center;width:13px;height:13px;border:1px solid #7b8d9f;border-radius:2px;line-height:1;color:var(--ec-success);font-size:11px;font-weight:bold;background:white}
+.detail{min-height:73px;max-height:95px;overflow:auto;border:1px solid var(--ec-border);padding:5px 8px;background:var(--ec-surface);font-size:12px;display:grid;grid-template-columns:62px minmax(0,1fr);gap:3px;margin:0}
+.detail dd{margin:0}.detail dt{color:var(--ec-muted)}.grow{margin-left:auto}
+.monitor-h{font-size:17px;margin:4px 0}
+dialog{width:min(380px,calc(100% - 16px));padding:0}dialog .body{padding:12px}dialog p{margin:0 0 9px}.dialog-actions{display:flex;justify-content:flex-end;gap:5px}.success{color:var(--ec-success)}
+@media(max-width:740px){body{padding:4px}.workspace{grid-template-columns:120px minmax(0,1fr)}.list table{min-width:550px}}
+.times{max-height:158px;overflow-y:scroll;scrollbar-gutter:stable;scrollbar-color:auto}
+.times::-webkit-scrollbar{width:13px}.times::-webkit-scrollbar-track{background:#ededed}.times::-webkit-scrollbar-thumb{background:#a2a2a2;border:2px solid #ededed;border-radius:3px}
+#am-info-dialog[open]{width:min(310px,calc(100% - 16px))}
+#admitted-dialog[open]{width:min(265px,calc(100% - 16px))}
+.am-light .window.maximized{max-width:none;min-height:calc(100dvh - 36px)}
+.am-light .window.minimized :is(.menus,.workspace){display:none}
+.am-light .window.minimized{min-height:0}
+
+.am-light .nav{background:#fff;padding:7px 4px}
+.tree-parent{display:grid;grid-template-columns:17px minmax(0,1fr);align-items:center;gap:2px}
+.nav button.tree-toggle{width:13px;height:13px;justify-self:center;padding:0;text-align:center;line-height:10px;border:1px solid #92929c;background:#fff}
+.nav .tree-entry{display:flex;align-items:center;gap:5px;padding:4px}
+.nav .tree-entry[aria-current]{background:#36346e;color:#fff}
+.tree-leaf{margin-left:8px;border-left:1px dotted #7b7d8a;padding:3px 0 0 9px;position:relative}
+.tree-leaf::before{content:'';position:absolute;left:0;top:12px;width:8px;border-top:1px dotted #7b7d8a}
+.tree-icon{display:block;width:12px;height:11px;position:relative;flex:none}
+.icon-schedule{border:1px solid #9b474a;background:linear-gradient(#b64f53 0 3px,transparent 3px),repeating-linear-gradient(to right,transparent 0 2px,#b64f53 2px 3px),repeating-linear-gradient(to bottom,#fff 0 2px,#b64f53 2px 3px)}
+.icon-monitor{border:1px solid #366c94;background:#a8cbe4}
+.icon-monitor::after{content:'';position:absolute;bottom:-3px;left:2px;right:2px;height:1px;background:#366c94}
+.am-light .times thead th{background:#eee;border:1px solid;border-color:#fafafa #a8a8a8 #a8a8a8 #fafafa;font-weight:400}
+.am-light .times thead th.time-gap{background:#f9f9f9;border-color:#d3d3d3}
+.am-light .times tbody th{font-weight:400}
+</style>
+<body class="ec-app am-light">
+<main class="ec-window window">
+<header class="caption"><span class="mark">EC</span><span>Exam Center — Admissions Manager (Site 1042)</span><div class="title-actions"><button type="button" class="window-action" id="minimize-am" aria-label="Minimize window">−</button><button type="button" class="window-action" id="maximize-am" aria-label="Maximize window">□</button><button type="button" class="window-action" id="close-am" aria-label="Close window">×</button></div></header>
+<nav class="menus" aria-label="Admissions menu">
+  <details><summary>File</summary><button class="ec-button" type="button" id="menu-print">Print Schedule</button></details>
+  <details><summary>Services</summary><button class="ec-button" type="button" id="menu-refresh">Refresh Schedule</button></details>
+  <details><summary>Help</summary><button class="ec-button" type="button" id="menu-help">Schedule Help</button></details>
+</nav>
+<div class="workspace">
+<nav class="nav" aria-label="Admissions tools">
+  <div class="tree-parent"><button type="button" class="tree-toggle" id="toggle-schedule-tree" aria-label="Collapse Schedule" aria-expanded="true" aria-controls="schedule-leaf">−</button><button class="tree-entry" id="show-schedule" aria-current="page"><span class="tree-icon icon-schedule" aria-hidden="true"></span>Schedule</button></div>
+  <div class="tree-leaf" id="schedule-leaf"><button class="tree-entry" id="show-monitor"><span class="tree-icon icon-monitor" aria-hidden="true"></span>Exam Monitor</button></div>
+</nav>
+<section class="content" id="schedule"><p class="ec-notice error" id="case-notice" role="status" hidden></p>
+<section class="calendar" aria-label="Weekly calendar"><div class="week-head"><button class="ec-button" id="previous-week">Previous</button><p><strong>Exams starting during each hour</strong><br><span id="week-label"></span></p><button class="ec-button" id="next-week">Next</button></div><div class="times" id="times"></div></section>
+<form class="searchline" id="search-form"><label for="ccid-search">Search by CCID</label><input type="text" id="ccid-search"><button class="ec-button" type="submit">Search</button><button class="ec-button" type="button" id="search-clear">Clear</button><label><input type="checkbox" id="native-names">Show native names</label></form>
+<div class="list"><table aria-label="Appointments"><thead><tr><th>Time</th><th>Candidate</th><th>Client</th><th>CCID</th><th>Exam Code</th><th>Length</th><th title="Deliverable">D</th><th title="Admitted">A</th></tr></thead><tbody id="schedule-rows"></tbody></table></div>
+<dl class="detail" id="selected-detail" aria-label="Selected appointment"></dl>
+<div class="bottomline">
+<label>Sort Columns <select id="sort-column"><option>Time-Candidate</option><option>Candidate-Time</option></select></label>
+<label><input type="radio" name="order" id="sort-ascending" checked>Ascending</label><label><input type="radio" name="order" id="sort-descending">Descending</label>
+<button class="ec-button primary grow" id="open-admission">Admit</button><button class="ec-button" id="revoke">Revoke Admission</button><button class="ec-button" id="refresh">Refresh Schedule</button><button class="ec-button" id="print">Print</button>
+</div>
+</section>
+<section class="content" id="monitor" hidden>
+<h1 class="monitor-h">Exam Monitor</h1>
+<div class="searchline"><label for="monitor-date">Date</label><input type="date" id="monitor-date" value="2026-11-20"><label for="monitor-room">Room</label><select id="monitor-room"><option>All rooms</option><option>Room 02</option></select><button class="ec-button" id="monitor-refresh">Refresh</button></div>
+<div class="list"><table aria-label="Exam status"><thead><tr><th>Time</th><th>Candidate</th><th>Room</th><th>Exam Title</th><th>Status</th><th>Workstation</th></tr></thead><tbody id="monitor-rows"></tbody></table></div>
+</section>
+</div>
+</main>
+<dialog id="revoke-dialog" aria-labelledby="revoke-title"><header class="caption" id="revoke-title">Confirm Revoke Admission</header><div class="body"><p id="revoke-copy"></p><p>The appointment will return to Prepared and leave the Delivery Manager waiting list.</p><div class="dialog-actions"><button class="ec-button" data-close="revoke-dialog">Cancel</button><button class="ec-button primary" id="confirm-revoke">Revoke Admission</button></div></div></dialog>
+<dialog id="admitted-dialog" aria-labelledby="admitted-title"><header class="caption"><span id="admitted-title">Admitted</span><div class="title-actions"><button class="window-action" type="button" data-close="admitted-dialog" aria-label="Close Admitted">×</button></div></header><div class="body"><p><span class="info-mark" aria-hidden="true">i</span> The candidate is admitted.</p><div class="dialog-actions"><button class="ec-button primary" data-close="admitted-dialog">OK</button></div></div></dialog>
+<dialog id="help-dialog" aria-labelledby="help-title"><header class="caption" id="help-title">Schedule Help</header><div class="body"><p>Select a calendar cell, then choose an appointment. Use Exam Monitor to view delivery states.</p><div class="dialog-actions"><button class="ec-button" data-close="help-dialog">OK</button></div></div></dialog>
+<dialog id="am-info-dialog" aria-labelledby="am-info-title"><header class="caption" id="am-info-title">Exit Admissions Manager</header><div class="body"><p>Return to the Exam Center login preview?</p><div class="dialog-actions"><button class="ec-button" type="button" data-close="am-info-dialog">Cancel</button><button class="ec-button primary" type="button" id="confirm-exit-am">Exit</button></div></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const items=[
+  {id:'a',time:'3:00 PM',name:'Rivera, Sam',ccid:'',deliverable:true,state:'Prepared'},
+  {id:'b',time:'3:15 PM',name:'Chen, Casey',ccid:'',deliverable:true,state:'Admitted'},
+  {id:'c',time:'3:30 PM',name:'Rao, Jamie',ccid:'',deliverable:false,state:'Unavailable'},
+  {id:'d',time:'3:45 PM',name:'Jordan, Alex',ccid:'',deliverable:true,state:'Prepared'},
+  {id:'e',time:'4:00 PM',name:'Green, Taylor',ccid:'C7330',deliverable:true,state:'Present'},
+  {id:'f',time:'4:15 PM',name:'Tran, Riley',ccid:'C7351',deliverable:true,state:'Started'}
+];
+let chosen='d',week=0,hour=3,search='';
+const selected=()=>items.find(i=>i.id===chosen);
+function el(tag,props={}, ...children){
+  const e=document.createElement(tag);
+  for(const [k,v] of Object.entries(props))if(k==='text')e.textContent=v;else e.setAttribute(k,v);
+  return Object.assign(e,{});
+}
+function append(e,...children){e.append(...children);return e;}
+function calendar(){
+  $('week-label').textContent=['Week beginning Sunday, November 8, 2026','Week beginning Sunday, November 15, 2026','Week beginning Sunday, November 22, 2026'][week+1];
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],table=el('table');
+  table.append(append(el('thead'),append(el('tr'),el('th',{class:'time-gap','aria-label':'Time'}),...days.map((d,i)=>el('th',{text:d+' '+(15+week*7+i)})))));
+  const body=el('tbody');
+  for(const time of [2,3,4,5,6,7,8,9]){
+    const row=append(el('tr'),el('th',{text:time+':00pm'}));
+    days.forEach((_,i)=>{
+      const td=el('td');
+      if(week===0&&i===5&&[3,4].includes(time)){
+        const btn=el('button',{text:items.filter(item=>Number(item.time[0])===time).length,type:'button','aria-label':'Friday '+time+':00 PM'});
+        if(hour===time)td.className='hour-active';
+        btn.addEventListener('click',()=>{hour=time;chosen=items.find(item=>Number(item.time[0])===hour).id;render();});
+        td.append(btn);
+      }
+      row.append(td);
+    });
+    body.append(row);
+  }
+  const scroller=$('times');
+  const retainedOffset=scroller.scrollTop;
+  table.append(body);scroller.replaceChildren(table);
+  scroller.scrollTop=retainedOffset;
+  const selectedCell=table.querySelector('.hour-active');
+  if(selectedCell){
+    const panelBounds=scroller.getBoundingClientRect(),cellBounds=selectedCell.getBoundingClientRect();
+    if(cellBounds.top<panelBounds.top+20)scroller.scrollTop-=panelBounds.top+20-cellBounds.top;
+    else if(cellBounds.bottom>panelBounds.bottom)scroller.scrollTop+=cellBounds.bottom-panelBounds.bottom;
+  }
+}
+function checkbox(checked,label){return el('span',{class:'checkbox',role:'checkbox','aria-readonly':'true','aria-checked':String(checked),'aria-label':label,text:checked?'✓':''});}
+function rowFor(item){
+  const first=items.find(candidate=>Number(candidate.time[0])===hour);
+  const classes=[item.id===chosen?'selected':'',item.deliverable?'':'unavailable',item===first?'ready':''].filter(Boolean).join(' ');
+  const row=el('tr',{tabindex:'0',class:classes,'aria-selected':String(item.id===chosen)});
+  row.append(...[item.time,item.name,'Exam Center English',item.ccid,'DELIVERY-CHECK-15',15].map(value=>el('td',{text:value})));
+  row.append(append(el('td'),checkbox(item.deliverable,'Deliverable')),append(el('td'),checkbox(['Admitted','Present','Started'].includes(item.state),'Admitted')));
+  const select=()=>{chosen=item.id;render();};
+  row.addEventListener('click',select);row.addEventListener('keydown',event=>{if(event.key==='Enter')select();});
+  return row;
+}
+function render(){
+  calendar();
+  let visible=week===0?items.filter(i=>Number(i.time[0])===hour&&i.ccid.includes(search)):[];
+  if($('sort-column').value==='Candidate-Time')visible.sort((a,b)=>a.name.localeCompare(b.name));
+  if($('sort-descending').checked)visible.reverse();
+  if(!visible.some(i=>i.id===chosen))chosen=visible[0]?.id||'';
+  $('schedule-rows').replaceChildren(...visible.map(rowFor));
+  const i=selected();
+  const detail=i?[['Status',i.state],['Exam','Exam Delivery Readiness'],['Phone','+1 (202) 555-0142']]:[['Status','No appointment selected.']];
+  $('selected-detail').replaceChildren(...detail.flatMap(([label,value])=>[el('dt',{text:label}),el('dd',{text:value})]));
+  $('open-admission').disabled=!i||!i.deliverable||i.state!=='Prepared';
+  $('revoke').disabled=i?.state!=='Admitted';
+  const monitorRows=$('monitor-date').value==='2026-11-20'?items.filter(i=>['Admitted','Present','Started'].includes(i.state)):[];
+  $('monitor-rows').replaceChildren(...monitorRows.map(i=>append(el('tr'),...[i.time,i.name,'Room 02','Exam Delivery Readiness',i.state,i.state==='Started'?'WS-02':'—'].map(value=>el('td',{text:value})))));
+}
+function view(monitor){
+  $('monitor').hidden=!monitor;$('schedule').hidden=monitor;
+  [$('show-schedule'),$('show-monitor')].forEach((btn,i)=>i===Number(monitor)?btn.setAttribute('aria-current','page'):btn.removeAttribute('aria-current'));
+  render();
+}
+$('toggle-schedule-tree').addEventListener('click',()=>{
+  const expanded=$('toggle-schedule-tree').getAttribute('aria-expanded')==='true';
+  $('toggle-schedule-tree').setAttribute('aria-expanded',String(!expanded));
+  $('toggle-schedule-tree').setAttribute('aria-label',expanded?'Expand Schedule':'Collapse Schedule');
+  $('toggle-schedule-tree').textContent=expanded?'+':'−';
+  $('schedule-leaf').hidden=expanded;
+});
+$('show-monitor').addEventListener('click',()=>view(true));$('show-schedule').addEventListener('click',()=>view(false));
+$('search-form').addEventListener('submit',event=>{event.preventDefault();search=$('ccid-search').value.trim().toUpperCase();render();});
+$('search-clear').addEventListener('click',()=>{$('ccid-search').value='';search='';render();});
+for(const [id,delta] of [['previous-week',-1],['next-week',1]])$(id).addEventListener('click',()=>{week=Math.max(-1,Math.min(1,week+delta));render();});
+for(const id of ['refresh','menu-refresh','monitor-refresh','monitor-date','monitor-room','sort-ascending','sort-descending','sort-column'])$(id).addEventListener(['monitor-date','monitor-room','sort-column'].includes(id)?'change':'click',render);
+for(const id of ['print','menu-print'])$(id).addEventListener('click',()=>window.print());
+$('menu-help').addEventListener('click',()=>$('help-dialog').showModal());
+$('open-admission').addEventListener('click',()=>{if(!$('open-admission').disabled){location.href='am-capture-dialogs-preview.html?appointment='+chosen;}});
+$('revoke').addEventListener('click',()=>{if($('revoke').disabled)return;$('revoke-copy').textContent='Revoke admission for '+selected().name+'?';$('revoke-dialog').showModal();});
+$('confirm-revoke').addEventListener('click',()=>{if(selected()?.state==='Admitted')selected().state='Prepared';$('revoke-dialog').close();render();});
+document.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',()=>$(btn.dataset.close).close()));
+function confirmDemoAdmission(){
+  const id=new URL(location.href).searchParams.get('appointment')||'d';const i=items.find(item=>item.id===id);
+  if(i?.state==='Prepared'&&i.deliverable){i.state='Admitted';hour=Number(i.time[0]);chosen=i.id;render();$('admitted-dialog').showModal();}
+}
+const amWindow=document.querySelector('main.window');
+$('minimize-am').addEventListener('click',()=>{
+  const minimized=amWindow.classList.toggle('minimized');
+  $('minimize-am').setAttribute('aria-label',minimized?'Restore window':'Minimize window');
+});
+$('maximize-am').addEventListener('click',()=>{
+  amWindow.classList.remove('minimized');
+  const maximized=amWindow.classList.toggle('maximized');
+  $('maximize-am').setAttribute('aria-label',maximized?'Restore window':'Maximize window');
+});
+$('close-am').addEventListener('click',()=>$('am-info-dialog').showModal());
+$('confirm-exit-am').addEventListener('click',()=>{location.href='login-ui/login.html';});
+render();
+const args=new URL(location.href).searchParams;
+if(args.get('admitted')==='1')confirmDemoAdmission();
+if(args.get('case')==='invalid-id'){
+  $('case-notice').hidden=false;
+  $('case-notice').textContent='Demo case created: invalid identification. The candidate was not admitted.';
+}
+</script></html>
