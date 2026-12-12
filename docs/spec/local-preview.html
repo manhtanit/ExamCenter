@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Center - Local Preview</title>
+<style>
+  body { background: #eee; color: #222; font: 14px Tahoma, sans-serif; margin: 24px auto; max-width: 560px; padding: 0 16px; }
+  h1 { background: #1e5aa8; color: white; font-size: 16px; font-weight: normal; margin: 0; padding: 8px; }
+  main { background: #fff; border: 1px solid #aaa; padding: 14px; }
+  h2 { font-size: 14px; }
+  li { margin: 7px 0; }
+  button { font: inherit; }
+  video { background: #222; display: block; margin-top: 10px; max-width: 100%; width: 360px; }
+  video[hidden] { display: none; }
+</style>
+<h1>Exam Center - Local Preview</h1>
+<main>
+  <p>Sign in with a demo account. The AM and DM previews use their own sample data.</p>
+  <ul>
+    <li><a href="login-ui/login.html">Delivery Manager - Login</a></li>
+    <li><a href="am-schedule-preview.html">AM Schedule</a></li>
+    <li><a href="am-capture-dialogs-preview.html">AM Admission Steps, Signature and Photo</a></li>
+    <li><a href="dm-start-test-preview.html">DM Appointment Selection and Start Test</a></li>
+    <li><a href="/api/v1/health">Local API health</a></li>
+  </ul>
+  <section aria-labelledby="camera-heading">
+    <h2 id="camera-heading">Webcam Check</h2>
+    <p>Allow camera access to see a live preview. This check shows video locally.</p>
+    <button id="start" type="button">Start camera</button>
+    <button id="stop" type="button" disabled>Stop camera</button>
+    <video id="preview" autoplay muted playsinline hidden></video>
+    <p id="status" role="status"></p>
+  </section>
+</main>
+<script>
+  const start = document.querySelector('#start');
+  const stop = document.querySelector('#stop');
+  const preview = document.querySelector('#preview');
+  const status = document.querySelector('#status');
+
+  function stopCamera(message) {
+    preview.srcObject?.getTracks().forEach(track => track.stop());
+    preview.srcObject = null;
+    preview.hidden = true;
+    start.disabled = false;
+    stop.disabled = true;
+    status.textContent = message;
+  }
+
+  start.addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      status.textContent = 'Camera access is unavailable. Open this page from the local preview address in Chrome or Firefox.';
+      return;
+    }
+    start.disabled = true;
+    status.textContent = 'Waiting for camera access…';
+    try {
+      preview.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
+      preview.hidden = false;
+      await preview.play();
+      stop.disabled = false;
+      status.textContent = 'Camera is live.';
+      preview.srcObject.getVideoTracks()[0].addEventListener('ended', () => stopCamera('Camera disconnected.'));
+    } catch (error) {
+      const messages = {
+        NotAllowedError: 'Camera access was denied. Allow it in your browser site settings and try again.',
+        NotFoundError: 'No webcam was found.',
+        NotReadableError: 'The camera could not open. Close other apps using the webcam and try again.',
+      };
+      stopCamera(messages[error.name] ?? `Camera error: ${error.message}`);
+    }
+  });
+
+  stop.addEventListener('click', () => stopCamera('Camera stopped.'));
+  window.addEventListener('pagehide', () => stopCamera(''));
+</script>

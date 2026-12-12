@@ -2,7 +2,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;background:#edf0f2}
 .login-stage{position:relative;width:580px;min-height:376px;max-width:100%}
-.splash{position:absolute;inset:0;background:linear-gradient(145deg,#153b61,#234f73);color:#fff;border:1px solid #173752}
+.splash{position:absolute;inset:0;background:linear-gradient(145deg,#153b61,#234f73) center/cover;color:#fff;border:1px solid #173752}
 .splash-identity{position:absolute;top:44px;left:24px}
 .splash-mark{display:grid;place-items:center;width:43px;height:38px;border:1px solid #a1bace;background:#e4edf4;color:#214969;font-size:17px;font-weight:700}
 .splash h1{margin:13px 0 6px;font:600 24px/1.15 "Segoe UI","Open Sans",Arial,sans-serif}
@@ -26,6 +26,7 @@ button:disabled,input:disabled{background:#eeece4;color:#6f706a;border-color:#df
 .message.error{color:#a52137;background:#fff2f3;border:1px solid #ebbdc5;border-radius:3px}
 .support{position:absolute;left:0;right:0;bottom:0;border-top:1px solid #d9d3c5;background:#f3f0e6;display:flex;justify-content:space-between;align-items:center;height:35px;padding:0 16px;color:#526477;font-size:12px}
 .support button{height:24px;background:none;border:0;color:#174783;padding:0;align-self:center}
+.support #choose-background{padding:0 6px;border:1px solid #c5bfae;background:#eeebdf;color:#252e32}
 dialog{border:1px solid #bdb7a9;border-radius:3px;max-width:300px;color:#252e32;background:#fbfaf4}
 dialog::backdrop{background:#1b30403a}
 @media(max-width:550px){

@@ -20,35 +20,88 @@
     <div class="form-grid">
       <label class="field" for="username">Username:<input id="username" value="proctor.demo" autocomplete="username"></label>
       <button type="submit" id="login" accesskey="l"><u>L</u>ogin</button>
-      <label class="field" for="password">Password:<input id="password" type="password" value="••••••••••••" autocomplete="off"></label>
+      <label class="field" for="password">Password:<input id="password" type="password" placeholder="••••••••••••" autocomplete="current-password" required></label>
       <button type="button" id="exit">Exit</button>
     </div>
     <div id="login-message" class="message" role="status" aria-live="polite"></div>
   </form>
-  <footer class="support"><button type="button" id="login-help">Login Help</button><span>Version 0.1.0</span></footer>
+  <footer class="support">
+    <button type="button" id="login-help">Login Help</button>
+    <button type="button" id="choose-background">Load Background</button>
+    <input type="file" id="background-file" accept="image/*" hidden>
+    <span>Version 0.1.0</span>
+  </footer>
 </section>
 </main>
 <dialog id="login-info"><p id="login-info-copy"></p><form method="dialog"><button>OK</button></form></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+const localPreview=['127.0.0.1','localhost'].includes(location.hostname)&&location.pathname.startsWith('/preview/');
 function setLoginState(state){
   const signing=state==='signing';
-  const error=state==='error'||state==='connection-error';
+  const messages={
+    error:'The user name or password is incorrect.',
+    'connection-error':'Cannot connect to the test center server. Please try again.',
+    offline:'Start the local Exam Center server to sign in from this preview.'
+  };
   $('form').setAttribute('aria-busy',String(signing));
   for(const id of ['username','password','login','exit'])$(id).disabled=signing;
   $('splash-progress').hidden=!signing;
-  $('login-message').classList.toggle('error',error);
-  $('login-message').textContent=state==='error'?'The user name or password is incorrect.':state==='connection-error'?'Cannot connect to the test center server. Please try again.':'';
+  $('login-message').classList.toggle('error',Object.hasOwn(messages,state));
+  $('login-message').textContent=Object.hasOwn(messages,state)?messages[state]:'';
 }
-$('form').addEventListener('submit',event=>{
+$('form').addEventListener('submit',async event=>{
   event.preventDefault();
+  if(!localPreview){
+    setLoginState('offline');
+    return;
+  }
+  const credentials={username:$('username').value,password:$('password').value,workstationId:'WS-02'};
   setLoginState('signing');
-  setTimeout(()=>{setLoginState('error');$('password').value='';$('password').focus();},700);
+  try{
+    const response=await fetch('/api/v1/auth/sessions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(credentials)
+    });
+    if(response.status===401){
+      setLoginState('error');
+      $('password').value='';
+      $('password').focus();
+      return;
+    }
+    if(!response.ok)throw new Error('Login request failed');
+    const session=await response.json();
+    location.assign(session.areas.includes('AM')?'../am-schedule-preview.html':'../dm-start-test-preview.html');
+  }catch{
+    setLoginState('connection-error');
+  }
 });
 for(const [id,message] of [['login-help','Contact your test center administrator for account help.'],['exit','Close this browser tab to exit the login preview.']]){
   $(id).addEventListener('click',()=>{$('login-info-copy').textContent=message;$('login-info').showModal();});
 }
+let backgroundUrl;
+$('choose-background').addEventListener('click',()=>$('background-file').click());
+$('background-file').addEventListener('change',async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  const url=URL.createObjectURL(file);
+  const image=new Image();
+  image.src=url;
+  try{
+    await image.decode();
+  }catch{
+    URL.revokeObjectURL(url);
+    $('login-info-copy').textContent='This image could not be opened. Choose another image file.';
+    if(!$('login-info').open)$('login-info').showModal();
+    return;
+  }
+  document.querySelector('.splash').style.backgroundImage=`url("${url}")`;
+  if(backgroundUrl)URL.revokeObjectURL(backgroundUrl);
+  backgroundUrl=url;
+});
 const state=new URLSearchParams(location.search).get('state')||'';
 setLoginState(state);
 if(!state)$('password').focus();

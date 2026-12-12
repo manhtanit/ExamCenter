@@ -252,7 +252,10 @@ function update(){
     content.push(el('p',{text:'Captured: Photograph'}));
     const thumbnail=el('div',{class:'thumbnail',id:'photo-thumbnail'});
     if(savedPhoto)thumbnail.append(el('img',{src:samplePhoto,alt:'Accepted demo photograph'}));
-    content.push(thumbnail,action('Capture','open-photo',openPhoto,'small-button capture-button'));
+    const next=action('Next','photo-next',()=>{current=5;update();$('check-step').focus();});
+    next.disabled=!savedPhoto;
+    content.push(thumbnail,el('div',{class:'step-controls-row'},
+      action('Capture','open-photo',openPhoto,'small-button capture-button'),next));
   }
   if(current===7){
     const ready=completed.slice(0,7).every(Boolean);
@@ -330,7 +333,7 @@ $('freeze-photo').addEventListener('change',()=>{frozenPhoto=$('freeze-photo').c
 $('accept-photo').addEventListener('click',()=>{
   if(!frozenPhoto)return;
   savedPhoto={device:$('device').value};completed[4]=true;
-  $('photo-dialog').close();update();$('open-photo').focus();
+  $('photo-dialog').close();update();$('photo-next').focus();
 });
 function openCancel(){
   $('cancel-copy').textContent=invalidId?'The ID is invalid. Do not admit the candidate. Create a case to record the reason.':'Discard the current admission session and return to Schedule?';

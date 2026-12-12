@@ -102,6 +102,8 @@ Hai dòng đầu hiện tên và trạng thái thiết bị. Hộp thoại dùng
 
 #### Capture Photo
 
+Sau khi chọn **Use this photo**, kiểm tra ảnh thu nhỏ ở bước 5 rồi bấm **Next** để tiếp tục. Nút **Next** chỉ khả dụng khi đã lưu ảnh.
+
 ![Hộp thoại camera, ảnh xem trước và nút Use this photo](exam-center-mockups/am-capture-photo.png)
 
 Hộp thoại dùng chrome Windows mặc định. Khung preview tỉ lệ 4:3, có dải tối trên và dưới. Đặt hộp thoại thấp hơn và lệch phải trên màn hình rộng để giữ hướng dẫn và thumbnail phía sau trong tầm nhìn. **Live** hiển thị luồng camera. **Freeze** chỉ giữ khung hình để giám thị xem. **Use this photo** lưu ảnh và cập nhật thumbnail. **Change Device** có viền rõ ràng, khi đổi camera thì trở về **Live**. **Cancel** đóng hộp thoại và giữ ảnh trước đó. Dừng camera khi đổi thiết bị hoặc đóng hộp thoại.

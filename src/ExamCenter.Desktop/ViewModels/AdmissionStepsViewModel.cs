@@ -62,7 +62,7 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
                  "Confirm that the signatures match before selecting OK."], null),
             new(5, "Capture photograph",
                 ["Seat the candidate facing the camera.", "Select Capture and check the framing in Live mode.",
-                 "Select Freeze to review the frame, then select Use this photo to accept it.", "Review the thumbnail before continuing."], null),
+                 "Select Freeze to review the frame, then select Use this photo to accept it.", "Review the thumbnail, then select Next."], null),
             new(6, "Show candidate where to store belongings",
                 ["Show the candidate the locker or storage area.", "Remind the candidate that personal items are not allowed in the testing room."],
                 "Candidate shown where to store belongings"),
@@ -138,7 +138,7 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
         MoveNext();
     }
 
-    private bool CanNextStep() => CurrentStep.ConfirmLabel is not null && CurrentStep.IsConfirmed;
+    private bool CanNextStep() => ShowPhoto ? CurrentStep.IsComplete : CurrentStep.IsConfirmed && ShowConfirm;
 
     [RelayCommand]
     private async Task ReportInvalidIdAsync()
@@ -199,6 +199,7 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
         if (_dialogs.ShowModal(new CapturePhotoWindow(), vm))
         {
             Steps[4].IsComplete = true;
+            NextStepCommand.NotifyCanExecuteChanged();
             Refresh();
         }
     }

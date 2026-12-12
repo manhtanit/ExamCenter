@@ -1,13 +1,16 @@
 using ExamCenter.Server;
 using ExamCenter.Server.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 
 // Test center server: ASP.NET Core API over PostgreSQL (or SQLite for a quick local run).
 // --seed-demo is a plain flag and --import takes a file; strip both so the configuration parser ignores them.
 var seedDemo = args.Contains("--seed-demo");
 var importIndex = Array.IndexOf(args, "--import");
 var importFile = importIndex >= 0 && importIndex + 1 < args.Length ? args[importIndex + 1] : null;
-var builder = WebApplication.CreateBuilder(args.Where((a, i) => a != "--seed-demo" && i != importIndex && i != importIndex + 1).ToArray());
+var builder = WebApplication.CreateBuilder(args.Where((a, i) =>
+    a != "--seed-demo" && (importIndex < 0 || (i != importIndex && i != importIndex + 1))).ToArray());
+var previewRoot = builder.Configuration["LocalPreviewRoot"];
 
 var options = new ServerOptions();
 builder.Configuration.GetSection("ExamCenter").Bind(options);
@@ -46,7 +49,16 @@ if (importFile is not null)
     Console.WriteLine($"Imported {result.Data!.Summary}.");
 }
 
-app.UseHttpsRedirection();
+using var previews = previewRoot is null ? null : new PhysicalFileProvider(previewRoot);
+if (previews is null)
+{
+    app.UseHttpsRedirection();
+}
+else
+{
+    app.MapGet("/", () => Results.Redirect("/preview/local-preview.html"));
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = previews, RequestPath = "/preview" });
+}
 app.MapExamCenterApi();
 app.Run();
 return 0;

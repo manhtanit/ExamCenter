@@ -141,10 +141,13 @@
                     <!-- Step 5: photo -->
                     <StackPanel Margin="0,12,0,0" HorizontalAlignment="Left" Visibility="{Binding ShowPhoto, Converter={StaticResource VisibleWhen}}">
                         <TextBlock Text="Captured: Photograph" Margin="0,0,0,4"/>
-                        <Border Width="123" Height="88" BorderBrush="#A0A0A0" BorderThickness="1" Background="#2A2D2A">
+                        <Border Width="123" Height="88" HorizontalAlignment="Left" BorderBrush="#A0A0A0" BorderThickness="1" Background="#2A2D2A">
                             <Image Source="{Binding PhotoThumb}" Stretch="UniformToFill"/>
                         </Border>
-                        <Button Content="_Capture" Command="{Binding CapturePhotoCommand}" Margin="0,4,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Button Content="_Capture" Command="{Binding CapturePhotoCommand}"/>
+                            <Button Content="_Next" Command="{Binding NextStepCommand}" Margin="6,0,0,0" IsDefault="{Binding ShowPhoto}"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- Step 8: admit -->

@@ -54,7 +54,21 @@ Lưu ý:
 - Trên server thật, import khi khởi động bằng lệnh `dotnet run --project src/ExamCenter.Api -- --import data.xlsx`.
   Màn Login ở chế độ server không cho import, vì như vậy ai đứng ở máy trạm cũng thay được toàn bộ tài khoản.
 
-## Chạy thử từ mã nguồn (chế độ demo, một lệnh)
+## Chạy thử trên Ubuntu
+
+Cần .NET 10 SDK. Script tìm `dotnet` trong `PATH` và `~/.dotnet/dotnet`.
+
+```bash
+./scripts/run-local.sh
+```
+
+Mở [Exam Center Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Trang này dẫn tới các bản xem trước Login, AM Schedule, Admission Steps, DM Appointment Selection và màn làm bài. Các bản xem trước dùng dữ liệu mẫu riêng. Chọn **Webcam Check → Start camera** để thử camera thật của Ubuntu trong trình duyệt.
+
+Script chạy API Exam Center thật trên `127.0.0.1`, khởi tạo dữ liệu demo trong SQLite và lưu trạng thái ở `${XDG_STATE_HOME:-$HOME/.local/state}/exam-center`. Nếu bản xem trước đang chạy, script in địa chỉ để mở lại. Nếu cổng thuộc ứng dụng khác, dùng `EXAMCENTER_PORT=5075 ./scripts/run-local.sh`. Dùng `EXAMCENTER_STATE_DIR` cùng một cổng riêng để chạy demo với dữ liệu riêng. Nhấn `Ctrl+C` trong terminal đang chạy server để dừng.
+
+Để dùng đầy đủ app Desktop, bao gồm AM/DM dùng chung dữ liệu, hãy chạy bộ cài Windows trong một máy ảo Windows có KVM. Nếu cần chụp ảnh trong app WPF, kết nối webcam vào máy ảo và kiểm tra thiết bị trong Windows trước khi mở Exam Center.
+
+## Chạy thử từ mã nguồn trên Windows (chế độ demo, một lệnh)
 
 Cần **Windows 10/11** và **.NET 10 SDK**.
 
