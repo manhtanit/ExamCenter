@@ -49,8 +49,8 @@ public static class Seeder
         {
             n++;
             return new ScheduleItem(day.AddHours(hour).AddMinutes(minute), room, $"EC{1040 + n}", first, last, nativeFirst, nativeLast,
-                $"+84 90 555 {n:D4}", ccid, (735104200 + n).ToString(), "Exam Center English", "L3-ENG-W",
-                "Level 3 English Practice (Written)", 120, "ENU", deliverable, status, ExamFormCode);
+                $"+84 90 555 {n:D4}", ccid, (735104200 + n).ToString(), "Exam Center English", ReadinessSample.FormCode,
+                ReadinessSample.Title, ReadinessSample.DurationMinutes, "ENU", deliverable, status, ReadinessSample.FormCode);
         }
 
         var all = new List<string>();

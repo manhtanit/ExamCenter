@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using ExamCenter.Contracts;
 using ExamCenter.Desktop.Services;
 using ExamCenter.Desktop.Views;
+using Microsoft.Web.WebView2.Core;
 
 namespace ExamCenter.Desktop.ViewModels;
 
@@ -179,6 +180,15 @@ public sealed partial class DmViewModel : WindowViewModel
     private async Task StartAsync()
     {
         var row = SelectedRow!;
+        if (row.Appointment.ExamCode == ReadinessSample.FormCode)
+        {
+            try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+            catch (WebView2RuntimeNotFoundException)
+            {
+                _dialogs.Info(Area.Dm, "Start Test", "Install Microsoft Edge WebView2 Runtime before starting the Readiness sample.", DialogIcon.Warning);
+                return;
+            }
+        }
         var workstation = _session.Current?.Workstation?.Id;
         var where = workstation is null ? "this workstation" : $"Workstation {workstation}";
         if (!_dialogs.Confirm(Area.Dm, "Start test?",
@@ -200,8 +210,10 @@ public sealed partial class DmViewModel : WindowViewModel
         }
 
         _timer.Stop();
-        var test = new TestViewModel(_api, _dialogs, started.AttemptId);
-        _dialogs.ShowModal(new TestWindow(), test);
+        if (started.ExamFormCode == ReadinessSample.FormCode && started.ExamFormVersion == ReadinessSample.FormVersion)
+            _dialogs.ShowModal(new ReadinessSampleWindow(), new ReadinessSampleViewModel(_api, _dialogs, started.AttemptId));
+        else
+            _dialogs.ShowModal(new TestWindow(), new TestViewModel(_api, _dialogs, started.AttemptId));
         if (IsClosed) return; // signed out while the test was open
         _timer.Start();
         await RefreshAsync();

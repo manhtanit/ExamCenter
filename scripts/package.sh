@@ -10,7 +10,7 @@ PUBLISH=artifacts/publish
 OUT=artifacts/installer
 
 rm -rf "$PUBLISH"
-dotnet publish src/ExamCenter.Desktop -c Release -r win-x64 --self-contained true -p:Version="$VERSION" -o "$PUBLISH"
+dotnet publish src/ExamCenter.Desktop -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:Version="$VERSION" -o "$PUBLISH"
 
 # Cross-packing directive: "[win]" is needed when not running on Windows.
 DIRECTIVE=""
@@ -19,6 +19,7 @@ case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) DIRECTIVE="[win]" ;; esac
 vpk $DIRECTIVE pack \
   --packId ExamCenter \
   --runtime win-x64 \
+  --framework webview2 \
   --packVersion "$VERSION" \
   --packDir "$PUBLISH" \
   --mainExe ExamCenter.exe \

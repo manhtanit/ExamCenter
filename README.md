@@ -6,7 +6,7 @@ App Windows cho điểm thi, theo spec [docs/spec/exam-center-desktop-spec.md](d
 - Hai khu vực trong cùng một app, chung phiên đăng nhập:
   - **Admissions Manager (AM)**: tiếp nhận thí sinh.
   - **Delivery Manager (DM)**: điều phối phòng thi.
-- **Màn làm bài** toàn màn hình: Level 3 English Practice, 9 phần Nghe/Đọc/Viết.
+- **Màn làm bài demo** toàn màn hình: Readiness Sample Test B1, 10 màn bài tập trong ba phần, kèm 9 ảnh và 4 tệp MP3.
 
 Giao diện app bằng tiếng Anh, đúng như spec.
 
@@ -15,6 +15,7 @@ Giao diện app bằng tiếng Anh, đúng như spec.
 Nhấp đúp `ExamCenter-win-Setup.exe`. Bộ cài:
 - Cài vào `%LOCALAPPDATA%\ExamCenter`, không cần quyền admin.
 - Tạo shortcut **Exam Center** ở Desktop và Start Menu, rồi mở app.
+- Cài Microsoft Edge WebView2 Runtime nếu Windows chưa có. Runtime này dùng cho màn thi Readiness.
 
 App kèm sẵn .NET runtime và mặc định chạy chế độ demo, dùng các tài khoản ở bảng bên dưới.
 Gỡ cài đặt trong **Settings → Apps → Installed apps**.
@@ -62,7 +63,7 @@ Cần .NET 10 SDK. Script tìm `dotnet` trong `PATH` và `~/.dotnet/dotnet`.
 ./scripts/run-local.sh
 ```
 
-Mở [Exam Center Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Trang này dẫn tới các bản xem trước Login, AM Schedule, Admission Steps, DM Appointment Selection và màn làm bài. Các bản xem trước dùng dữ liệu mẫu riêng. Chọn **Webcam Check → Start camera** để thử camera thật của Ubuntu trong trình duyệt.
+Mở [Exam Center Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Trang này dẫn tới các bản xem trước Login, AM Schedule, Admission Steps và DM Appointment Selection. Để thử **Readiness Sample Test B1** trong bản xem trước DM, bấm **Mark Present → Start → Start Test**. Đề mẫu có 10 màn hình bài tập và phát 4 tệp MP3 từ thư mục cục bộ. Chọn **Webcam Check → Start camera** để thử camera thật của Ubuntu trong trình duyệt.
 
 Script chạy API Exam Center thật trên `127.0.0.1`, khởi tạo dữ liệu demo trong SQLite và lưu trạng thái ở `${XDG_STATE_HOME:-$HOME/.local/state}/exam-center`. Nếu bản xem trước đang chạy, script in địa chỉ để mở lại. Nếu cổng thuộc ứng dụng khác, dùng `EXAMCENTER_PORT=5075 ./scripts/run-local.sh`. Dùng `EXAMCENTER_STATE_DIR` cùng một cổng riêng để chạy demo với dữ liệu riêng. Nhấn `Ctrl+C` trong terminal đang chạy server để dừng.
 
@@ -152,7 +153,7 @@ App chưa được ký số. Máy bật **Smart App Control** sẽ báo `An Appl
 | Project | Nội dung |
 |---|---|
 | `src/ExamCenter.Contracts` | DTO dùng chung cho API và Desktop, cấu hình JSON |
-| `src/ExamCenter.Server` | EF Core model, service, endpoint `/api/v1/*`, seed, kho evidence, worker khoá bài hết giờ. Đề thi nằm ở `Content/l3-practice/form.json`, kèm 3 file mp3 |
+| `src/ExamCenter.Server` | EF Core model, service, endpoint `/api/v1/*`, seed, kho evidence, worker khoá bài hết giờ. Đề mặc định của demo là `Content/readiness-b1/form.json`. |
 | `src/ExamCenter.Api` | Host ASP.NET Core 10 cho server điểm thi (PostgreSQL hoặc SQLite) |
 | `src/ExamCenter.Desktop` | WPF .NET 10 (MVVM, CommunityToolkit.Mvvm). Chạy được cả ở chế độ demo (server chạy trong app) và chế độ server thật |
 | `tests/ExamCenter.Server.Tests` | 24 test tích hợp: API thật trên SQLite tạm, có đồng hồ điều khiển được |

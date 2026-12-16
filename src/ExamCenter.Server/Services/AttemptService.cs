@@ -28,13 +28,20 @@ public sealed class AttemptService(ExamCenterDb db, StaffContext staff, TimeProv
         if (attempt.IsSubmitted)
             throw new ApiException(409, ErrorCodes.AttemptClosed, "This test has been submitted. Answers can no longer be changed.");
 
-        var form = await FormAsync(attempt);
-        var content = JsonSerializer.Deserialize<ExamContentDto>(form.ContentJson, ApiJson.Options)!;
-        if (!content.Sections.SelectMany(s => s.Questions).Any(q => q.Id == questionId)) throw ApiException.NotFound("Question");
-        if (req.Value.Length > 20_000) throw ApiException.Validation("The answer is too long.");
+        var isCheckpoint = attempt.ExamFormCode == ReadinessSample.FormCode && questionId == ReadinessSample.CheckpointId;
+        if (!isCheckpoint)
+        {
+            var form = await FormAsync(attempt);
+            var content = JsonSerializer.Deserialize<ExamContentDto>(form.ContentJson, ApiJson.Options)!;
+            if (!content.Sections.SelectMany(s => s.Questions).Any(q => q.Id == questionId)) throw ApiException.NotFound("Question");
+        }
+        if (req.Value.Length > (isCheckpoint ? 150_000 : 20_000)) throw ApiException.Validation("The answer is too long.");
+        var screenIndex = isCheckpoint ? ReadinessScreenIndex(req.Value) : -1;
 
         var now = clock.GetUtcNow();
         var row = await db.Answers.FirstOrDefaultAsync(x => x.AttemptId == id && x.QuestionId == questionId);
+        if (isCheckpoint && row is not null && req.Revision > row.Revision && screenIndex < ReadinessScreenIndex(row.Value))
+            throw new ApiException(409, ErrorCodes.VersionConflict, "The practice test has already moved past this screen. Reopen the attempt to continue.");
         if (row is null)
         {
             row = new AttemptAnswer { AttemptId = id, QuestionId = questionId, Value = req.Value, Revision = req.Revision, UpdatedAt = now };
@@ -48,6 +55,24 @@ public sealed class AttemptService(ExamCenterDb db, StaffContext staff, TimeProv
         }
         await db.SaveChangesAsync();
         return new SaveAnswerResponse(questionId, row.Revision, row.UpdatedAt);
+    }
+
+    private static int ReadinessScreenIndex(string value)
+    {
+        try
+        {
+            using var state = JsonDocument.Parse(value);
+            if (state.RootElement.ValueKind == JsonValueKind.Object &&
+                state.RootElement.TryGetProperty("index", out var index) &&
+                index.ValueKind == JsonValueKind.Number && index.TryGetInt32(out var screen) &&
+                screen is >= 0 and <= ReadinessSample.LastScreenIndex &&
+                state.RootElement.TryGetProperty("drafts", out var drafts) && drafts.ValueKind == JsonValueKind.Object &&
+                state.RootElement.TryGetProperty("entered", out var entered) && entered.ValueKind == JsonValueKind.Number &&
+                entered.TryGetInt64(out var enteredAt) && enteredAt > 0)
+                return screen;
+        }
+        catch (JsonException) { }
+        throw ApiException.Validation("Invalid readiness test progress.");
     }
 
     public async Task<SubmitResponse> SubmitAsync(Guid id)

@@ -16,5 +16,8 @@
   <ItemGroup>
     <!-- Exam forms and seed media; copied next to every host. -->
     <None Include="Content\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="Content" />
+    <None Include="..\..\docs\spec\readiness-b1\audio\*.mp3;..\..\docs\spec\readiness-b1\images\*"
+          Link="Content\readiness-b1\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

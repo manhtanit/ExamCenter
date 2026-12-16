@@ -10,6 +10,7 @@
     <PackageVersion Include="ClosedXML" Version="0.104.2" />
     <!-- Desktop -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />

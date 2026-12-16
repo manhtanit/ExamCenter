@@ -147,7 +147,9 @@ public sealed class TransitionTests
         var start = await (await dm.PostJsonAsync($"/api/v1/appointments/{seen.Id}/start", new StartRequest(present.Version, "WS-02"))).ReadAsync<StartResponse>();
         Assert.Equal(AppointmentStatus.Started, start.Appointment.Status);
         Assert.Equal("WS-02", start.Appointment.WorkstationId);
-        Assert.Equal(app.Clock.Now.AddMinutes(120), start.ExpiresAt);
+        Assert.Equal(ReadinessSample.FormCode, start.ExamFormCode);
+        Assert.Equal(ReadinessSample.FormVersion, start.ExamFormVersion);
+        Assert.Equal(app.Clock.Now.AddMinutes(ReadinessSample.DurationMinutes), start.ExpiresAt);
 
         // Resending Start returns the same attempt, never a second one.
         var again = await (await dm.PostJsonAsync($"/api/v1/appointments/{seen.Id}/start", new StartRequest(present.Version, "WS-02"))).ReadAsync<StartResponse>();
@@ -254,6 +256,8 @@ public sealed class TransitionTests
 
 public sealed class AttemptTests
 {
+    private const string FirstAnswer = "b1-exercise-1-answer-1";
+
     private static async Task<(HttpClient Dm, StartResponse Start)> StartGreenAsync(TestApp app)
     {
         var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
@@ -270,18 +274,29 @@ public sealed class AttemptTests
         var url = $"/api/v1/test-attempts/{start.AttemptId}";
 
         var attempt = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
-        Assert.Equal(9, attempt.Content.Sections.Count);
+        Assert.Equal(ReadinessSample.Title, attempt.Content.Title);
+        Assert.Equal(10, attempt.Content.Sections.Count);
         Assert.Equal("OPEN", attempt.Status);
 
-        await (await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("1", 2), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
-        var stale = await (await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("0", 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        await (await dm.PutAsJsonAsync($"{url}/answers/{FirstAnswer}", new SaveAnswerRequest("1", 2), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        var stale = await (await dm.PutAsJsonAsync($"{url}/answers/{FirstAnswer}", new SaveAnswerRequest("0", 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
         Assert.Equal(2, stale.Revision);
 
         var reloaded = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
         Assert.Equal("1", Assert.Single(reloaded.Answers).Value);
 
         Assert.Equal(HttpStatusCode.NotFound, (await dm.PutAsJsonAsync($"{url}/answers/nope", new SaveAnswerRequest("x", 1), ApiJson.Options)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await dm.GetAsync($"{url}/assets/section1.mp3")).StatusCode);
+        var audio = attempt.Content.Sections.Select(section => section.Audio).OfType<string>().ToArray();
+        Assert.Equal(4, audio.Length);
+        foreach (var track in audio)
+        {
+            using var response = await dm.GetAsync($"{url}/assets/{track}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("audio/mpeg", response.Content.Headers.ContentType?.MediaType);
+        }
+        using var picture = await dm.GetAsync($"{url}/assets/61688-i32599_87_g1.png");
+        Assert.Equal(HttpStatusCode.OK, picture.StatusCode);
+        Assert.Equal("image/png", picture.Content.Headers.ContentType?.MediaType);
         Assert.Equal(HttpStatusCode.NotFound, (await dm.GetAsync($"{url}/assets/..%2Fform.json")).StatusCode);
     }
 
@@ -297,7 +312,7 @@ public sealed class AttemptTests
         var twice = await (await dm.PostAsync($"{url}/submit", null)).ReadAsync<SubmitResponse>();
         Assert.Equal(submitted.SubmittedAt, twice.SubmittedAt);
 
-        var res = await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("1", 1), ApiJson.Options);
+        var res = await dm.PutAsJsonAsync($"{url}/answers/{FirstAnswer}", new SaveAnswerRequest("1", 1), ApiJson.Options);
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
         Assert.Equal(AppointmentStatus.Submitted, (await dm.FindAsync("Green")).Status);
     }
@@ -308,15 +323,34 @@ public sealed class AttemptTests
         await using var app = await TestApp.StartAsync();
         var (dm, start) = await StartGreenAsync(app);
         var url = $"/api/v1/test-attempts/{start.AttemptId}";
-        await (await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("2", 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        await (await dm.PutAsJsonAsync($"{url}/answers/{FirstAnswer}", new SaveAnswerRequest("2", 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
 
-        app.Clock.Advance(TimeSpan.FromMinutes(121));
-        var res = await dm.PutAsJsonAsync($"{url}/answers/s1q1", new SaveAnswerRequest("0", 2), ApiJson.Options);
+        app.Clock.Advance(TimeSpan.FromMinutes(ReadinessSample.DurationMinutes + 1));
+        var res = await dm.PutAsJsonAsync($"{url}/answers/{FirstAnswer}", new SaveAnswerRequest("0", 2), ApiJson.Options);
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
 
         var attempt = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
         Assert.Equal("SUBMITTED", attempt.Status);
         Assert.Equal(start.ExpiresAt, attempt.SubmittedAt);
         Assert.Equal("2", Assert.Single(attempt.Answers).Value);
+    }
+
+    [Fact]
+    public async Task Readiness_checkpoint_resumes_the_saved_screen_and_rejects_a_rewind()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (dm, start) = await StartGreenAsync(app);
+        var url = $"/api/v1/test-attempts/{start.AttemptId}";
+        var checkpoint = $"{url}/answers/{ReadinessSample.CheckpointId}";
+        const string first = """{"index":5,"entered":1763611200000,"drafts":{}}""";
+        const string next = """{"index":6,"entered":1763611201000,"drafts":{"5":{"choice":"B"}}}""";
+        await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(first, 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(next, 2), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        var rewind = await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(first, 3), ApiJson.Options);
+        Assert.Equal(HttpStatusCode.Conflict, rewind.StatusCode);
+        var malformed = await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest("[]", 3), ApiJson.Options);
+        Assert.False(malformed.IsSuccessStatusCode);
+        var reopened = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
+        Assert.Equal(next, Assert.Single(reopened.Answers).Value);
     }
 }

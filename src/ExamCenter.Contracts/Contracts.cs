@@ -131,6 +131,16 @@ public sealed record CaseDto(Guid CaseId, Guid AppointmentId, string Reason, Dat
 
 // ---------- Test attempts ----------
 
+public static class ReadinessSample
+{
+    public const string FormCode = "B1-READINESS-SAMPLE";
+    public const int FormVersion = 1;
+    public const string Title = "Readiness Sample Test B1";
+    public const int DurationMinutes = 70;
+    public const string CheckpointId = "readiness-checkpoint";
+    public const int LastScreenIndex = 17;
+}
+
 public sealed record ExamContentDto(string Title, int DurationMinutes, IReadOnlyList<ExamSectionDto> Sections);
 
 public sealed record ExamSectionDto(

@@ -16,7 +16,7 @@ Bản đầu dùng cho một điểm thi có nhiều phòng, giao diện tiếng
 | AM · Tiếp nhận | Tìm lịch thi, đối chiếu giấy tờ, chụp ảnh, thu chữ ký, xác nhận tiếp nhận. | Lịch chuyển sang **Admitted** và xuất hiện ở DM. |
 | DM · Điều phối | Xem thí sinh theo phòng, đối chiếu ảnh, xác nhận có mặt và ghi nhận bắt đầu. | Lưu người thao tác, phòng, máy thi nếu có và thời điểm bắt đầu. |
 
-Nút **Start** mở màn làm bài cho lịch thi đã chọn. Bản mẫu dùng đề **Level 3 English Practice** gồm chín phần Nghe, Đọc và Viết. Luồng làm bài được mô tả tại mục 5.
+Nút **Start** mở màn làm bài cho lịch thi đã chọn. Lịch demo mặc định dùng **Readiness Sample Test B1** với 10 màn hình bài tập trong ba phần. Luồng đề Readiness được mô tả trong [đặc tả Readiness](readiness-test-spec.md).
 
 ## 2. Thiết kế giao diện chung
 
@@ -135,9 +135,13 @@ Hai hộp thoại WPF dùng `ShowDialog()` với `Owner` là **Admission Steps**
 
 ### Màn làm bài mở từ Start
 
-**[Mở prototype DM → Start → Test](dm-start-test-preview.html).** Mở file HTML trong trình duyệt. Bản mẫu mở sẵn **Appointment Selection** với một lịch **Admitted**. Bấm **Mark Present → Start → Start Test**. Prototype chạy từ file cục bộ, có audio tiếng Anh nhúng và giữ câu trả lời trong tab đang mở. Tải lại trang sẽ bắt đầu một phiên mẫu mới.
+**[Mở prototype DM → Start → Readiness Sample Test B1](dm-start-test-preview.html).** Bản mẫu trình duyệt mở sẵn **Appointment Selection** với một lịch **Admitted**. Bấm **Mark Present → Start → Start Test**. Bài Readiness có 10 màn hình bài tập, 9 ảnh và 4 tệp MP3 lưu cùng prototype. Tải lại trang trong cùng tab khôi phục câu trả lời văn bản, tiến độ và lượt phát đã dùng. Dùng localhost để thử mic. [Đặc tả Readiness](readiness-test-spec.md) mô tả giao diện và các trạng thái của bài mẫu này.
 
-Tham chiếu dạng bài trong *Level.pdf*, trang 5–21. Đây là cẩm nang bài thi trên giấy. Giao diện số chuyển các ô đáp án và khung viết sang điều khiển bàn phím và chuột, dùng câu hỏi, đoạn đọc và audio mẫu tự soạn. Phần Speaking được tổ chức riêng theo tài liệu và nằm ngoài bài luyện tập này.
+Với lịch B1 demo trên Windows, **Start Test** mở cùng trình làm bài trong cửa sổ WebView2 toàn màn hình của ExamCenter. App đóng gói học liệu cục bộ, đồng bộ trang đang làm và câu trả lời với phiên thi. **Finish** chốt phiên qua API rồi cho phép trở lại Delivery Manager. Bản ghi mic được lưu cục bộ trên máy thi.
+
+### Màn Level 3 English Practice trong ứng dụng WPF
+
+Tham chiếu dạng bài trong *Level.pdf*, trang 5–21. Đây là cẩm nang bài thi trên giấy. Giao diện số chuyển các ô đáp án và khung viết sang điều khiển bàn phím và chuột. Phần Speaking được tổ chức riêng theo tài liệu.
 
 ![Màn Listening có audio và ba đáp án](exam-center-mockups/dm-test-listening.png)
 

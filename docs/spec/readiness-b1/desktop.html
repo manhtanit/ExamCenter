@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+  <title>Readiness Sample Test B1 — ExamCenter</title>
+  <link rel="stylesheet" href="test.css">
+  <script defer src="sample-data.js"></script>
+  <script defer src="test.js"></script>
+  <script defer src="desktop.js"></script>
+</head>
+<body class="test-layout">
+  <main>
+    <section id="launch-status" class="readiness readiness-launch-error" aria-live="polite">
+      <h1>Opening Readiness Sample Test B1</h1>
+      <p id="launch-error" hidden></p>
+      <div>
+        <button type="button" class="test-button primary" id="retry-launch" hidden>Retry</button>
+        <button type="button" class="test-button" id="close-launch" hidden>Return to Delivery Manager</button>
+      </div>
+    </section>
+    <section id="exam" class="readiness" hidden aria-label="Readiness practice test"></section>
+  </main>
+</body>
+</html>
