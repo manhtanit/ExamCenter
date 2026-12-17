@@ -1,92 +1,80 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exam Center - Login</title>
-<link rel="stylesheet" href="login.css">
+<link rel="icon" href="branding/app-icon.png" type="image/png">
+<link rel="stylesheet" href="login.css?v=login-classic">
 <main class="login-stage">
+<div class="brand-band">
+  <div class="login-logo default" id="logo-preview"><img id="login-logo" src="branding/login-logo.png" alt="Exam Center login logo"></div>
+</div>
 <section class="splash" aria-label="Exam Center startup">
-  <div class="splash-identity">
-    <span class="splash-mark" aria-hidden="true">EC</span>
-    <h1>Exam Center</h1>
-    <p>Admissions &amp; Delivery</p>
-  </div>
-  <div class="splash-progress" id="splash-progress" hidden aria-live="polite">
-    <span id="signing-label">Signing in…</span>
-    <progress aria-labelledby="signing-label"></progress>
-  </div>
+  <span class="splash-label">Exam Center</span>
 </section>
 <section class="dialog" aria-labelledby="dialog-title">
-  <header class="caption"><span id="dialog-title">Exam Center - Login</span><span class="brand-mark" aria-hidden="true">EC</span></header>
+  <header class="caption">
+    <span id="dialog-title">Exam Center - Login</span>
+    <button type="button" id="open-settings" aria-label="Login settings" aria-haspopup="dialog" aria-controls="login-settings" title="Login settings">⚙</button>
+  </header>
   <form id="form" class="form" method="post">
     <div class="form-grid">
-      <label class="field" for="username">Username:<input id="username" value="proctor.demo" autocomplete="username"></label>
+      <label class="field" for="username">Username:<input id="username" autocomplete="off" required></label>
       <button type="submit" id="login" accesskey="l"><u>L</u>ogin</button>
-      <label class="field" for="password">Password:<input id="password" type="password" placeholder="••••••••••••" autocomplete="current-password" required></label>
+      <label class="field" for="password">Password:<input id="password" type="password" autocomplete="off" required></label>
       <button type="button" id="exit">Exit</button>
     </div>
-    <div id="login-message" class="message" role="status" aria-live="polite"></div>
+    <div id="login-message" class="message error" role="status" aria-live="polite"></div>
   </form>
-  <footer class="support">
-    <button type="button" id="login-help">Login Help</button>
-    <button type="button" id="choose-background">Load Background</button>
-    <input type="file" id="background-file" accept="image/*" hidden>
-    <span>Version 0.1.0</span>
-  </footer>
+  <footer class="login-footer"><button type="button" id="login-help">Login Help</button></footer>
 </section>
 </main>
+<dialog id="login-settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Login settings</h2>
+  <div class="appearance" aria-label="Login appearance">
+    <label class="background-picker">Change logo
+      <input type="file" id="logo-file" accept="image/png,image/jpeg,image/bmp">
+    </label>
+    <button type="button" id="reset-logo">Reset logo</button>
+    <label class="background-picker">Load Background
+      <input type="file" id="background-file" accept="image/*">
+    </label>
+  </div>
+  <output id="appearance-status" class="appearance-status" aria-live="polite"></output>
+  <p class="preview-label">Mock preview</p>
+  <form method="dialog" class="settings-actions">
+    <button type="submit">Done</button>
+  </form>
+</dialog>
 <dialog id="login-info"><p id="login-info-copy"></p><form method="dialog"><button>OK</button></form></dialog>
+<script src="../mock-flow.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const localPreview=['127.0.0.1','localhost'].includes(location.hostname)&&location.pathname.startsWith('/preview/');
-function setLoginState(state){
-  const signing=state==='signing';
-  const messages={
-    error:'The user name or password is incorrect.',
-    'connection-error':'Cannot connect to the test center server. Please try again.',
-    offline:'Start the local Exam Center server to sign in from this preview.'
-  };
-  $('form').setAttribute('aria-busy',String(signing));
-  for(const id of ['username','password','login','exit'])$(id).disabled=signing;
-  $('splash-progress').hidden=!signing;
-  $('login-message').classList.toggle('error',Object.hasOwn(messages,state));
-  $('login-message').textContent=Object.hasOwn(messages,state)?messages[state]:'';
-}
-$('form').addEventListener('submit',async event=>{
+$('open-settings').addEventListener('click',()=>$('login-settings').showModal());
+$('form').addEventListener('input',()=>{$('login-message').textContent='';});
+$('form').addEventListener('submit',event=>{
   event.preventDefault();
-  if(!localPreview){
-    setLoginState('offline');
+  const username=$('username').value.trim();
+  const password=$('password').value.trim();
+  if(!username||!password){
+    $('login-message').textContent='Enter text in both fields.';
+    $(username?'password':'username').focus();
     return;
   }
-  const credentials={username:$('username').value,password:$('password').value,workstationId:'WS-02'};
-  setLoginState('signing');
-  try{
-    const response=await fetch('/api/v1/auth/sessions',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(credentials)
-    });
-    if(response.status===401){
-      setLoginState('error');
-      $('password').value='';
-      $('password').focus();
-      return;
-    }
-    if(!response.ok)throw new Error('Login request failed');
-    const session=await response.json();
-    location.assign(session.areas.includes('AM')?'../am-schedule-preview.html':'../dm-start-test-preview.html');
-  }catch{
-    setLoginState('connection-error');
-  }
+  examMock.signIn(username);
+  $('password').value='';
+  location.assign('../am-schedule-preview.html');
 });
-for(const [id,message] of [['login-help','Contact your test center administrator for account help.'],['exit','Close this browser tab to exit the login preview.']]){
+for(const [id,message] of [['login-help','Enter any username and password to open the mock Admissions Manager.'],['exit','Close this browser tab to exit the login preview.']]){
   $(id).addEventListener('click',()=>{$('login-info-copy').textContent=message;$('login-info').showModal();});
 }
 let backgroundUrl;
-$('choose-background').addEventListener('click',()=>$('background-file').click());
+let backgroundRequest=0;
 $('background-file').addEventListener('change',async event=>{
   const file=event.target.files[0];
   event.target.value='';
   if(!file)return;
+  const request=++backgroundRequest;
+  $('appearance-status').textContent='Loading background…';
   const url=URL.createObjectURL(file);
   const image=new Image();
   image.src=url;
@@ -94,15 +82,63 @@ $('background-file').addEventListener('change',async event=>{
     await image.decode();
   }catch{
     URL.revokeObjectURL(url);
-    $('login-info-copy').textContent='This image could not be opened. Choose another image file.';
-    if(!$('login-info').open)$('login-info').showModal();
+    if(request===backgroundRequest)$('appearance-status').textContent='Could not open this image. Choose another file.';
     return;
   }
-  document.querySelector('.splash').style.backgroundImage=`url("${url}")`;
+  if(request!==backgroundRequest){
+    URL.revokeObjectURL(url);
+    return;
+  }
+  document.querySelector('.splash').style.setProperty('--login-background',`url("${url}")`);
   if(backgroundUrl)URL.revokeObjectURL(backgroundUrl);
   backgroundUrl=url;
+  $('appearance-status').textContent='Background loaded.';
 });
-const state=new URLSearchParams(location.search).get('state')||'';
-setLoginState(state);
-if(!state)$('password').focus();
+
+const logoStorageKey='examcenter.mock.login-logo';
+const defaultLogo=new URL('branding/login-logo.png',location.href).href;
+let logoRequest=0;
+function showLogo(url){
+  $('login-logo').src=url||defaultLogo;
+  $('logo-preview').classList.toggle('default',!url);
+}
+try{showLogo(localStorage.getItem(logoStorageKey));}catch{}
+$('logo-file').addEventListener('change',async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  const request=++logoRequest;
+  if(file.size>2*1024*1024){
+    $('appearance-status').textContent='Choose a logo up to 2 MB.';
+    return;
+  }
+  try{
+    const url=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const image=new Image();
+    image.src=url;
+    await image.decode();
+    if(request!==logoRequest)return;
+    localStorage.setItem(logoStorageKey,url);
+    showLogo(url);
+    $('appearance-status').textContent='Logo saved.';
+  }catch{
+    if(request===logoRequest)$('appearance-status').textContent='Could not save the logo. Choose another image.';
+  }
+});
+$('reset-logo').addEventListener('click',()=>{
+  logoRequest++;
+  try{
+    localStorage.removeItem(logoStorageKey);
+    showLogo(null);
+    $('appearance-status').textContent='Default logo restored.';
+  }catch{
+    $('appearance-status').textContent='Could not reset the logo.';
+  }
+});
+$('username').focus();
 </script></html>

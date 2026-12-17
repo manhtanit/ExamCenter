@@ -27,6 +27,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="..\..\docs\spec\login-ui\branding\*.png" Link="Assets\Branding\%(Filename)%(Extension)" />
     <Content Include="..\..\docs\spec\readiness-b1\**\*" Link="ReadinessSample\readiness-b1\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

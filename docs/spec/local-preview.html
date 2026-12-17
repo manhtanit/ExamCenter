@@ -4,33 +4,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exam Center - Local Preview</title>
 <style>
-  body { background: #eee; color: #222; font: 14px Tahoma, sans-serif; margin: 24px auto; max-width: 560px; padding: 0 16px; }
-  h1 { background: #1e5aa8; color: white; font-size: 16px; font-weight: normal; margin: 0; padding: 8px; }
-  main { background: #fff; border: 1px solid #aaa; padding: 14px; }
-  h2 { font-size: 14px; }
-  li { margin: 7px 0; }
+  body { background: #eef1f5; color: #202d3d; font: 15px/1.55 "Segoe UI", system-ui, sans-serif; margin: clamp(20px,7vw,68px) auto; max-width: 820px; padding: 0 16px; }
+  h1 { font-size: clamp(1.5rem,4vw,2.15rem); line-height: 1.15; margin: 0; }
+  main > p { color: #4b5c71; }
+  .blocks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; list-style: none; padding: 0; }
+  .blocks li, details { background: #fff; border: 1px solid #cbd5e0; border-radius: 7px; }
+  .blocks a { display: block; padding: 14px 16px; color: #174783; font-weight: 650; text-decoration: none; }
+  .blocks a:hover { background: #e9f1fa; }
+  .blocks a:focus-visible { outline: 2px solid #087c9d; outline-offset: 2px; }
+  .blocks span { display: block; margin-top: 3px; color: #36495d; font-weight: 400; }
+  details { margin-top: 24px; padding: 9px 14px; }
+  summary { cursor: pointer; }
+  @media(max-width:540px) { .blocks { grid-template-columns: 1fr; } }
   button { font: inherit; }
   video { background: #222; display: block; margin-top: 10px; max-width: 100%; width: 360px; }
   video[hidden] { display: none; }
 </style>
 <h1>Exam Center - Local Preview</h1>
 <main>
-  <p>Sign in with a demo account. The AM and DM previews use their own sample data.</p>
-  <ul>
-    <li><a href="login-ui/login.html">Delivery Manager - Login</a></li>
-    <li><a href="am-schedule-preview.html">AM Schedule</a></li>
-    <li><a href="am-capture-dialogs-preview.html">AM Admission Steps, Signature and Photo</a></li>
-    <li><a href="dm-start-test-preview.html">DM Appointment Selection and Start Test</a></li>
-    <li><a href="/api/v1/health">Local API health</a></li>
-  </ul>
-  <section aria-labelledby="camera-heading">
-    <h2 id="camera-heading">Webcam Check</h2>
+  <p>Use the same browser tab to follow a candidate from sign-in through test completion.</p>
+  <nav aria-label="Exam Center mock screens"><ol class="blocks">
+    <li><a href="login-ui/login.html">Login<span>Enter any text in both fields to open Admissions Manager.</span></a></li>
+    <li><a href="am-schedule-preview.html">Admissions Manager (AM)<span>Select a candidate and complete the six admission checks.</span></a></li>
+    <li><a href="dm-start-test-preview.html">Delivery Manager (DM)<span>Mark a candidate present and start the assigned test.</span></a></li>
+    <li><a href="dm-start-test-preview.html?view=test">Test<span>Open Readiness Sample Test B1 for a present demo candidate.</span></a></li>
+  </ol></nav>
+  <details>
+    <summary>Webcam Check</summary>
     <p>Allow camera access to see a live preview. This check shows video locally.</p>
     <button id="start" type="button">Start camera</button>
     <button id="stop" type="button" disabled>Stop camera</button>
     <video id="preview" autoplay muted playsinline hidden></video>
     <p id="status" role="status"></p>
-  </section>
+  </details>
 </main>
 <script>
   const start = document.querySelector('#start');

@@ -18,6 +18,8 @@ Nhấp đúp `ExamCenter-win-Setup.exe`. Bộ cài:
 - Cài Microsoft Edge WebView2 Runtime nếu Windows chưa có. Runtime này dùng cho màn thi Readiness.
 
 App kèm sẵn .NET runtime và mặc định chạy chế độ demo, dùng các tài khoản ở bảng bên dưới.
+
+Mở nút bánh răng trên màn Login để chọn **Change logo…** hoặc **Reset logo**. Logo tùy chỉnh được lưu trên máy.
 Gỡ cài đặt trong **Settings → Apps → Installed apps**.
 
 Tạo bộ cài (chạy được trên Linux, macOS hoặc Git Bash trên Windows; cần .NET 10 SDK và `dotnet tool install -g vpk`):
@@ -25,14 +27,14 @@ Tạo bộ cài (chạy được trên Linux, macOS hoặc Git Bash trên Window
 ./scripts/package.sh            # → artifacts/installer/ExamCenter-win-Setup.exe (+ bản Portable.zip)
 ```
 Bản này **chưa ký số**:
-- Smart App Control sẽ chặn hẳn.
-- SmartScreen hiện cảnh báo "Windows protected your PC"; bấm **More info → Run anyway** để chạy.
+- SmartScreen có thể hiện cảnh báo "Windows protected your PC". Nếu Windows hiện lựa chọn **More info → Run anyway**, bạn có thể chọn để tiếp tục với bộ cài tải từ trang Releases của dự án.
+- Smart App Control có thể chặn bộ cài. Xem [câu hỏi thường gặp của Microsoft](https://support.microsoft.com/en-gb/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions).
 
 Muốn phát hành thật cần chứng chỉ ký số, ví dụ Azure Trusted Signing. Có chứng chỉ thì đặt `SIGN_TEMPLATE` (lệnh ký, trong đó `{{file}}` là file cần ký) trước khi chạy script.
 
 ## Nhập toàn bộ dữ liệu từ file Excel (.xlsx)
 
-Ở chế độ chạy một máy (demo), màn **Login** có thêm:
+Ở chế độ chạy một máy, mở nút bánh răng trên màn **Login** rồi chọn **Demo data** để xem các thao tác:
 - **Template…**: lưu file mẫu `ExamCenter-data.xlsx`, có sẵn dữ liệu demo và sheet **Instructions** hướng dẫn từng cột.
 - **Import data…**: chọn file đã sửa. App kiểm tra từng dòng trước, rồi hiện tóm tắt để bạn xác nhận.
   - Import **thay toàn bộ** dữ liệu: tài khoản, lịch thi, cả tiếp nhận và bài làm cũ.
@@ -63,7 +65,7 @@ Cần .NET 10 SDK. Script tìm `dotnet` trong `PATH` và `~/.dotnet/dotnet`.
 ./scripts/run-local.sh
 ```
 
-Mở [Exam Center Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Trang này dẫn tới các bản xem trước Login, AM Schedule, Admission Steps và DM Appointment Selection. Để thử **Readiness Sample Test B1** trong bản xem trước DM, bấm **Mark Present → Start → Start Test**. Đề mẫu có 10 màn hình bài tập và phát 4 tệp MP3 từ thư mục cục bộ. Chọn **Webcam Check → Start camera** để thử camera thật của Ubuntu trong trình duyệt.
+Mở [Exam Center Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Bản mock giữ trạng thái thí sinh trong cùng tab. Nhập chữ vào cả hai ô Login để mở **Admissions Manager**, chọn một lịch **Prepared** và hoàn tất sáu mục **Admit**. Quay về trang Local Preview trong cùng tab, mở **Delivery Manager**, rồi chọn **Mark Present → Start → Start Test**. Đề mẫu **Readiness Sample Test B1** có 10 màn hình bài tập và 4 tệp MP3 cục bộ. Trang đầu có lối vào trực tiếp từng màn và công cụ **Webcam Check** riêng.
 
 Script chạy API Exam Center thật trên `127.0.0.1`, khởi tạo dữ liệu demo trong SQLite và lưu trạng thái ở `${XDG_STATE_HOME:-$HOME/.local/state}/exam-center`. Nếu bản xem trước đang chạy, script in địa chỉ để mở lại. Nếu cổng thuộc ứng dụng khác, dùng `EXAMCENTER_PORT=5075 ./scripts/run-local.sh`. Dùng `EXAMCENTER_STATE_DIR` cùng một cổng riêng để chạy demo với dữ liệu riêng. Nhấn `Ctrl+C` trong terminal đang chạy server để dừng.
 
@@ -106,16 +108,8 @@ Room 01 cũng có lịch, trong đó có thí sinh có tên bản địa. Ngày 
 ### Luồng thử từ đầu đến cuối (khoảng 10 phút)
 
 1. Đăng nhập `supervisor.demo`. App mở **Schedule** của AM, ô 3:00pm hôm nay được chọn.
-2. Chọn **Jordan, Alex** rồi bấm **Admit** để làm 8 bước:
-   - Bước 1–3: tick ô xác nhận, bấm **Next step**. Bước 3 có thêm **Report invalid ID**.
-   - Bước 4: bảng ký tự mở; ký bằng chuột, tick **Signature matches…**, bấm **OK**.
-     Thử lỗi thiết bị: `Ctrl+Shift+N` (pad chưa sẵn sàng), `Ctrl+Shift+D` (rút ra rồi cắm lại).
-   - Bước 5: **Capture**, chọn **Freeze**, rồi **Use this photo**. App dùng webcam thật; **Change Device** chuyển lần lượt qua các camera đang cắm.
-     Ở chế độ demo, danh sách có thêm *Simulated Camera (demo)* cho máy không có webcam.
-     Nếu Windows chặn camera, mở Settings → Privacy & security → Camera và bật cả **Let desktop apps access your camera**.
-   - Bước 6–7: tick ô xác nhận, bấm **Next step**.
-   - Bước 8: **Admit**, xác nhận. Hộp thoại **Admitted** hiện ra, cột **A** được tick.
-3. **Services → Delivery Manager**. Lịch Jordan hiện ở **Appointment Selection** cùng ảnh vừa chụp.
+2. Chọn **Jordan, Alex** rồi bấm **Admit**. Tick ô xác nhận và bấm **Next step** ở từng bước. Bước 3 có thêm **Report invalid ID**. Sau bước 6, bấm **Admit** trong hộp thoại xác nhận. Hộp thoại **Admitted** hiện ra, cột **A** được tick.
+3. **Services → Delivery Manager**. Lịch Jordan hiện ở **Appointment Selection**. Luồng sáu bước lưu thông tin xác nhận, nên ô ảnh của lịch này hiển thị trạng thái **Photo unavailable**.
 4. Bấm **Mark Present**, rồi **Start**, rồi **Start Test**. Màn làm bài mở toàn màn hình.
    - Câu trả lời tự lưu; đổi phần vẫn giữ nội dung.
    - Bấm **Review & Submit**, rồi **Submit Test**.
@@ -125,10 +119,7 @@ Room 01 cũng có lịch, trong đó có thí sinh có tên bản địa. Ngày 
 
 ### Nếu Windows chặn app (Smart App Control)
 
-App chưa được ký số. Máy bật **Smart App Control** sẽ báo `An Application Control policy has blocked this file (0x800711C7)`. Cách xử lý:
-- Kiểm tra trong Windows Security → App & browser control → Smart App Control.
-- Chạy trên máy đã tắt Smart App Control. Lưu ý: trên nhiều bản Windows 11, đã tắt thì không bật lại được nếu không cài lại Windows.
-- Lâu dài: ký số bản MSI, ví dụ bằng Azure Trusted Signing.
+App chưa được ký số. Nếu Windows báo `An Application Control policy has blocked this file (0x800711C7)`, kiểm tra **Windows Security → App & browser control → Smart App Control**. Chính sách của máy có thể yêu cầu bộ cài đã ký số hoặc phê duyệt của quản trị viên.
 
 `UseAppHost=false` giúp app chạy qua `dotnet.exe` (đã được Microsoft ký) nên ít bị chặn hơn, nhưng không chắc tránh được.
 

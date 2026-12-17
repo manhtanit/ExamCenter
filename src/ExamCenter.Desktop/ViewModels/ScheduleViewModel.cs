@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ExamCenter.Contracts;
 using ExamCenter.Desktop.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace ExamCenter.Desktop.ViewModels;
 
@@ -51,19 +50,17 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private readonly ApiClient _api;
     private readonly SessionState _session;
     private readonly DialogService _dialogs;
-    private readonly AppNavigator _navigator;
     private List<AppointmentDto> _loaded = [];
     private bool _initialized;
     private bool _rebuilding;
     private int _countsVersion;
     private int _listVersion;
 
-    public ScheduleViewModel(ApiClient api, SessionState session, DialogService dialogs, AppNavigator navigator)
+    public ScheduleViewModel(ApiClient api, SessionState session, DialogService dialogs)
     {
         _api = api;
         _session = session;
         _dialogs = dialogs;
-        _navigator = navigator;
         var today = session.SiteNow.Date;
         _weekStart = today.AddDays(-(int)today.DayOfWeek);
         BuildGrid();
@@ -193,9 +190,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private async Task AdmitAsync()
     {
         var row = SelectedRow!;
-        var vm = new AdmissionStepsViewModel(row.Appointment, _api, _dialogs, _session,
-            () => _navigator.Services.GetRequiredService<ISignaturePad>(),
-            () => _navigator.Services.GetRequiredService<ICameraCapture>());
+        var vm = new AdmissionStepsViewModel(row.Appointment, _api, _dialogs, _session);
         var admitted = _dialogs.ShowModal(new Views.AdmissionStepsWindow(), vm);
         await RefreshAsync();
         if (admitted)

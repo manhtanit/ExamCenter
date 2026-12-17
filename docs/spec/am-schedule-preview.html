@@ -7,6 +7,8 @@
 .caption,.menus{display:flex;align-items:center;gap:8px;padding:0 10px}.menus{height:27px;border-bottom:1px solid var(--ec-border)}
 .menus details{position:relative}.menus summary{cursor:pointer;padding:4px 7px;list-style:none}.menus summary::-webkit-details-marker{display:none}
 .menus details button{position:absolute;top:100%;left:0;z-index:2;white-space:nowrap}
+.menus .services-menu{position:absolute;top:100%;left:0;z-index:2;display:grid;min-width:max-content}
+.menus .services-menu button{position:static;text-align:left}
 .workspace{display:grid;grid-template-columns:164px minmax(0,1fr);flex:1}.nav{padding:8px 5px;background:var(--ec-surface);border-right:1px solid var(--ec-border)}
 .nav button{width:100%;border:0;background:none;text-align:left;padding:8px 7px;color:var(--ec-text);font:inherit}
 .nav button[aria-current]{background:var(--ec-selected);font-weight:600}.nav .sub{padding-left:22px}
@@ -58,7 +60,7 @@ dialog{width:min(380px,calc(100% - 16px));padding:0}dialog .body{padding:12px}di
 <header class="caption"><span class="mark">EC</span><span>Exam Center — Admissions Manager (Site 1042)</span><div class="title-actions"><button type="button" class="window-action" id="minimize-am" aria-label="Minimize window">−</button><button type="button" class="window-action" id="maximize-am" aria-label="Maximize window">□</button><button type="button" class="window-action" id="close-am" aria-label="Close window">×</button></div></header>
 <nav class="menus" aria-label="Admissions menu">
   <details><summary>File</summary><button class="ec-button" type="button" id="menu-print">Print Schedule</button></details>
-  <details><summary>Services</summary><button class="ec-button" type="button" id="menu-refresh">Refresh Schedule</button></details>
+  <details><summary>Services</summary><div class="services-menu"><button class="ec-button" type="button" id="menu-refresh">Refresh Schedule</button><button class="ec-button" type="button" id="menu-delivery">Delivery Manager</button></div></details>
   <details><summary>Help</summary><button class="ec-button" type="button" id="menu-help">Schedule Help</button></details>
 </nav>
 <div class="workspace">
@@ -88,18 +90,14 @@ dialog{width:min(380px,calc(100% - 16px));padding:0}dialog .body{padding:12px}di
 <dialog id="admitted-dialog" aria-labelledby="admitted-title"><header class="caption"><span id="admitted-title">Admitted</span><div class="title-actions"><button class="window-action" type="button" data-close="admitted-dialog" aria-label="Close Admitted">×</button></div></header><div class="body"><p><span class="info-mark" aria-hidden="true">i</span> The candidate is admitted.</p><div class="dialog-actions"><button class="ec-button primary" data-close="admitted-dialog">OK</button></div></div></dialog>
 <dialog id="help-dialog" aria-labelledby="help-title"><header class="caption" id="help-title">Schedule Help</header><div class="body"><p>Select a calendar cell, then choose an appointment. Use Exam Monitor to view delivery states.</p><div class="dialog-actions"><button class="ec-button" data-close="help-dialog">OK</button></div></div></dialog>
 <dialog id="am-info-dialog" aria-labelledby="am-info-title"><header class="caption" id="am-info-title">Exit Admissions Manager</header><div class="body"><p>Return to the Exam Center login preview?</p><div class="dialog-actions"><button class="ec-button" type="button" data-close="am-info-dialog">Cancel</button><button class="ec-button primary" type="button" id="confirm-exit-am">Exit</button></div></div></dialog>
+<script src="mock-flow.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const items=[
-  {id:'a',time:'3:00 PM',name:'Rivera, Sam',ccid:'',deliverable:true,state:'Prepared'},
-  {id:'b',time:'3:15 PM',name:'Chen, Casey',ccid:'',deliverable:true,state:'Admitted'},
-  {id:'c',time:'3:30 PM',name:'Rao, Jamie',ccid:'',deliverable:false,state:'Unavailable'},
-  {id:'d',time:'3:45 PM',name:'Jordan, Alex',ccid:'',deliverable:true,state:'Prepared'},
-  {id:'e',time:'4:00 PM',name:'Green, Taylor',ccid:'C7330',deliverable:true,state:'Present'},
-  {id:'f',time:'4:15 PM',name:'Tran, Riley',ccid:'C7351',deliverable:true,state:'Started'}
-];
-let chosen='d',week=0,hour=3,search='';
+const args=new URLSearchParams(location.search);
+let items=examMock.appointments();
+let chosen=args.get('appointment')||examMock.selected()||'d';
+let week=0,hour=Number(items.find(item=>item.id===chosen)?.time[0]??3),search='';
 const selected=()=>items.find(i=>i.id===chosen);
 function el(tag,props={}, ...children){
   const e=document.createElement(tag);
@@ -142,13 +140,14 @@ function rowFor(item){
   const first=items.find(candidate=>Number(candidate.time[0])===hour);
   const classes=[item.id===chosen?'selected':'',item.deliverable?'':'unavailable',item===first?'ready':''].filter(Boolean).join(' ');
   const row=el('tr',{tabindex:'0',class:classes,'aria-selected':String(item.id===chosen)});
-  row.append(...[item.time,item.name,'Exam Center English',item.ccid,'DELIVERY-CHECK-15',15].map(value=>el('td',{text:value})));
-  row.append(append(el('td'),checkbox(item.deliverable,'Deliverable')),append(el('td'),checkbox(['Admitted','Present','Started'].includes(item.state),'Admitted')));
+  row.append(...[item.time,item.name,'Exam Center English',item.ccid,'B1-READINESS',70].map(value=>el('td',{text:value})));
+  row.append(append(el('td'),checkbox(item.deliverable,'Deliverable')),append(el('td'),checkbox(['Admitted','Present','Started','Submitted'].includes(item.state),'Admitted')));
   const select=()=>{chosen=item.id;render();};
   row.addEventListener('click',select);row.addEventListener('keydown',event=>{if(event.key==='Enter')select();});
   return row;
 }
 function render(){
+  items=examMock.appointments();
   calendar();
   let visible=week===0?items.filter(i=>Number(i.time[0])===hour&&i.ccid.includes(search)):[];
   if($('sort-column').value==='Candidate-Time')visible.sort((a,b)=>a.name.localeCompare(b.name));
@@ -156,12 +155,12 @@ function render(){
   if(!visible.some(i=>i.id===chosen))chosen=visible[0]?.id||'';
   $('schedule-rows').replaceChildren(...visible.map(rowFor));
   const i=selected();
-  const detail=i?[['Status',i.state],['Exam','Exam Delivery Readiness'],['Phone','+1 (202) 555-0142']]:[['Status','No appointment selected.']];
+  const detail=i?[['Status',i.state],['Exam',examMock.examTitle],['Phone','+1 (202) 555-0142']]:[['Status','No appointment selected.']];
   $('selected-detail').replaceChildren(...detail.flatMap(([label,value])=>[el('dt',{text:label}),el('dd',{text:value})]));
   $('open-admission').disabled=!i||!i.deliverable||i.state!=='Prepared';
   $('revoke').disabled=i?.state!=='Admitted';
-  const monitorRows=$('monitor-date').value==='2026-11-20'?items.filter(i=>['Admitted','Present','Started'].includes(i.state)):[];
-  $('monitor-rows').replaceChildren(...monitorRows.map(i=>append(el('tr'),...[i.time,i.name,'Room 02','Exam Delivery Readiness',i.state,i.state==='Started'?'WS-02':'—'].map(value=>el('td',{text:value})))));
+  const monitorRows=$('monitor-date').value===examMock.sampleDate?items.filter(i=>['Admitted','Present','Started','Submitted'].includes(i.state)):[];
+  $('monitor-rows').replaceChildren(...monitorRows.map(i=>append(el('tr'),...[i.time,i.name,'Room 02',examMock.examTitle,i.state,['Started','Submitted'].includes(i.state)?'WS-02':'—'].map(value=>el('td',{text:value})))));
 }
 function view(monitor){
   $('monitor').hidden=!monitor;$('schedule').hidden=monitor;
@@ -182,14 +181,14 @@ for(const [id,delta] of [['previous-week',-1],['next-week',1]])$(id).addEventLis
 for(const id of ['refresh','menu-refresh','monitor-refresh','monitor-date','monitor-room','sort-ascending','sort-descending','sort-column'])$(id).addEventListener(['monitor-date','monitor-room','sort-column'].includes(id)?'change':'click',render);
 for(const id of ['print','menu-print'])$(id).addEventListener('click',()=>window.print());
 $('menu-help').addEventListener('click',()=>$('help-dialog').showModal());
+$('menu-delivery').addEventListener('click',()=>{
+  if(chosen)examMock.select(chosen);
+  location.href='dm-start-test-preview.html';
+});
 $('open-admission').addEventListener('click',()=>{if(!$('open-admission').disabled){location.href='am-capture-dialogs-preview.html?appointment='+chosen;}});
 $('revoke').addEventListener('click',()=>{if($('revoke').disabled)return;$('revoke-copy').textContent='Revoke admission for '+selected().name+'?';$('revoke-dialog').showModal();});
-$('confirm-revoke').addEventListener('click',()=>{if(selected()?.state==='Admitted')selected().state='Prepared';$('revoke-dialog').close();render();});
+$('confirm-revoke').addEventListener('click',()=>{examMock.move(chosen,'Admitted','Prepared');$('revoke-dialog').close();render();});
 document.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',()=>$(btn.dataset.close).close()));
-function confirmDemoAdmission(){
-  const id=new URL(location.href).searchParams.get('appointment')||'d';const i=items.find(item=>item.id===id);
-  if(i?.state==='Prepared'&&i.deliverable){i.state='Admitted';hour=Number(i.time[0]);chosen=i.id;render();$('admitted-dialog').showModal();}
-}
 const amWindow=document.querySelector('main.window');
 $('minimize-am').addEventListener('click',()=>{
   const minimized=amWindow.classList.toggle('minimized');
@@ -201,10 +200,9 @@ $('maximize-am').addEventListener('click',()=>{
   $('maximize-am').setAttribute('aria-label',maximized?'Restore window':'Maximize window');
 });
 $('close-am').addEventListener('click',()=>$('am-info-dialog').showModal());
-$('confirm-exit-am').addEventListener('click',()=>{location.href='login-ui/login.html';});
+$('confirm-exit-am').addEventListener('click',()=>{examMock.signOut();location.href='login-ui/login.html';});
 render();
-const args=new URL(location.href).searchParams;
-if(args.get('admitted')==='1')confirmDemoAdmission();
+if(args.get('admitted')==='1'&&selected()?.state==='Admitted')$('admitted-dialog').showModal();
 if(args.get('case')==='invalid-id'){
   $('case-notice').hidden=false;
   $('case-notice').textContent='Demo case created: invalid identification. The candidate was not admitted.';

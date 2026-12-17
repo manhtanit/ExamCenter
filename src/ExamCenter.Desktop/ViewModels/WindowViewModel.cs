@@ -19,6 +19,7 @@ public abstract class WindowViewModel : ObservableObject
         _modal = modal;
         _closed = false;
         _closingByRequest = false;
+        window.Icon ??= Services.LoginBranding.AppIcon;
         window.DataContext = this;
         window.Loaded += (_, _) => OnLoaded();
         window.Closing += (_, e) =>

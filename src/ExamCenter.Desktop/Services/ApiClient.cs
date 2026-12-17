@@ -84,8 +84,8 @@ public sealed class ApiClient
         return await res.Content.ReadAsByteArrayAsync();
     }
 
-    public Task<AppointmentDto> AdmitAsync(Guid id, AdmitRequest req, string key) =>
-        SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/admit", req, idempotencyKey: key);
+    public Task<AppointmentDto> AdmitChecklistAsync(Guid id, AdmitChecklistRequest req, string key) =>
+        SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/admit-checklist", req, idempotencyKey: key);
 
     public Task<AppointmentDto> RevokeAsync(Guid id, int version, string key) =>
         SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/revoke-admission", new VersionedRequest(version), idempotencyKey: key);

@@ -119,6 +119,8 @@ public sealed record AdmitRequest(
     Guid PhotoEvidenceId,
     Guid SignatureEvidenceId);
 
+public sealed record AdmitChecklistRequest(int ExpectedVersion, IReadOnlyList<int> CompletedSteps);
+
 public sealed record VersionedRequest(int ExpectedVersion);
 
 public sealed record StartRequest(int ExpectedVersion, string? WorkstationId);

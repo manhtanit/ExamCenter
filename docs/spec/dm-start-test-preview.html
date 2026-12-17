@@ -130,38 +130,75 @@ body.dm-layout .window.minimized{min-height:0;height:auto;resize:none}
   <table>
     <colgroup><col style="width:11%"><col style="width:14%"><col style="width:13%"><col style="width:25%"><col style="width:12%"><col style="width:12%"><col style="width:13%"></colgroup>
     <thead><tr><th scope="col" aria-sort="ascending" id="time-header"><button id="time-sort" type="button" aria-label="Sort by time, ascending">Time ▲</button></th><th scope="col">First Name</th><th scope="col">Last Name</th><th scope="col">Exam Title</th><th scope="col">Language</th><th scope="col">Status</th><th scope="col">RegID</th></tr></thead>
-    <tbody><tr class="selected" id="appointment-row" tabindex="0"><td>4:15 PM</td><td>Alex</td><td>Jordan</td><td title="Readiness Sample Test B1">Readiness Sample Test B1</td><td>ENU</td><td id="appointment-status">Admitted</td><td>735104208</td></tr>
+    <tbody id="dm-appointments">
     <tr id="dm-empty" hidden><td colspan="7">No appointments match your filters.</td></tr></tbody>
   </table>
 </div>
 <div class="dm-actions"><button class="dm-button" id="mark-present">Mark Present</button><button class="dm-button primary" id="start">Start</button><button class="dm-button" id="exit-dm">Exit</button></div>
-<footer class="dm-footer"><span>proctor.demo</span><span>Exam View</span><span>Asset: WS-02</span></footer>
+<footer class="dm-footer"><span id="mock-operator">proctor.demo</span><span>Exam View</span><span>Asset: WS-02</span></footer>
 </section>
 <section class="readiness" id="exam" hidden aria-label="Readiness practice test"></section></main>
-<dialog id="start-dialog" aria-labelledby="start-title"><h2 id="start-title">Start test?</h2><p>Open Readiness Sample Test B1 for Alex Jordan on Workstation 02.</p><div class="button-set"><button type="button" class="test-button" id="cancel-start">Cancel</button><button type="button" class="test-button primary" id="begin">Start Test</button></div></dialog>
+<dialog id="start-dialog" aria-labelledby="start-title"><h2 id="start-title">Start test?</h2><p id="start-copy"></p><div class="button-set"><button type="button" class="test-button" id="cancel-start">Cancel</button><button type="button" class="test-button primary" id="begin">Start Test</button></div></dialog>
 
 
 <dialog id="dm-info-dialog" aria-labelledby="dm-info-title">
 <h2 id="dm-info-title"></h2><p id="dm-info-copy"></p>
 <div class="button-set"><form method="dialog"><button class="test-button primary">OK</button></form></div></dialog>
+<script src="mock-flow.js"></script>
 <script src="readiness-b1/sample-data.js"></script>
 <script src="readiness-b1/test.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 let dmView='Waiting';
+let selectedId=examMock.selected();
+const params=new URLSearchParams(location.search);
+let activeAttempt=params.get('attempt');
+let selected;
+$('mock-operator').textContent=examMock.username()||'proctor.demo';
+
+function appointmentRow(candidate) {
+  const row=document.createElement('tr');
+  row.tabIndex=0;
+  row.dataset.candidate=candidate.id;
+  row.classList.toggle('selected',candidate.id===selectedId);
+  row.setAttribute('aria-selected',String(candidate.id===selectedId));
+  for(const text of [candidate.time,candidate.firstName,candidate.lastName,examMock.examTitle,'ENU',candidate.state,candidate.registrationId]){
+    row.insertCell().textContent=text;
+  }
+  const select=()=>{
+    selectedId=candidate.id;
+    examMock.select(candidate.id);
+    syncAppointment();
+    $('dm-appointments').querySelector('[aria-selected="true"]')?.focus();
+  };
+  row.addEventListener('click',select);
+  row.addEventListener('keydown',event=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();select();}
+  });
+  return row;
+}
+
 function syncAppointment(){
-  const state=$('appointment-status').textContent;
-  const matchesStatus=dmView==='All'||['Admitted','Present'].includes(state);
-  const name=$('dm-search').value.trim().toLowerCase();
-  const visible=$('dm-date').value==='2026-11-20'&&matchesStatus&&'alex jordan'.includes(name);
-  $('appointment-row').hidden=!visible;
-  $('dm-empty').hidden=visible;
-  $('candidate-summary').hidden=!visible;
-  $('candidate-empty').hidden=visible;
-  $('mark-present').disabled=!visible||state!=='Admitted';
+  const query=$('dm-search').value.trim().toLowerCase();
+  const waiting=['Admitted','Present','Started'];
+  const items=$('dm-date').value===examMock.sampleDate
+    ?examMock.appointments().filter(candidate=>(dmView==='All'||waiting.includes(candidate.state))&&candidate.fullName.toLowerCase().includes(query))
+    :[];
+  if($('time-header').getAttribute('aria-sort')==='descending')items.reverse();
+  selected=items.find(candidate=>candidate.id===selectedId)??items[0];
+  selectedId=selected?.id;
+  const visibleItems=dmView==='Waiting'&&!query&&selected?[selected]:items;
+  $('dm-empty').hidden=visibleItems.length>0;
+  $('dm-appointments').replaceChildren(...visibleItems.map(appointmentRow),$('dm-empty'));
+  $('candidate-summary').hidden=!selected;
+  $('candidate-empty').hidden=!!selected;
+  document.querySelector('.candidate-name').textContent=selected?.fullName??'';
+  document.querySelector('.candidate-testing-id').textContent=selected?'Testing ID: '+selected.testingId:'';
+  document.querySelector('.candidate-media').hidden=selected?.id!=='d';
+  $('mark-present').disabled=selected?.state!=='Admitted';
   document.querySelector('[data-dm-action=mark-present]').disabled=$('mark-present').disabled;
-  $('start').disabled=!visible||state!=='Present';
+  $('start').disabled=!['Present','Started'].includes(selected?.state);
   document.querySelector('[data-dm-action=start]').disabled=$('start').disabled;
 }
 function showDMInfo(title,copy){
@@ -170,14 +207,18 @@ function showDMInfo(title,copy){
   $('dm-info-dialog').showModal();
 }
 const dmActions={
-  start:()=>{if(!$('start').disabled)$('start-dialog').showModal();},
-  'mark-present':()=>{if(!$('mark-present').disabled){$('appointment-status').textContent='Present';syncAppointment();}},
+  start:()=>{
+    if($('start').disabled)return;
+    $('start-copy').textContent=(selected.state==='Started'?'Resume ':'Open ')+examMock.examTitle+' for '+selected.fullName+' on Workstation 02.';
+    $('start-dialog').showModal();
+  },
+  'mark-present':()=>{if(selected&&examMock.move(selected.id,'Admitted','Present'))syncAppointment();},
   exit:()=>showDMInfo('Exit','Close this preview tab to exit Delivery Manager.'),
   'show-waiting':()=>{dmView='Waiting';syncAppointment();},
   'show-all':()=>{dmView='All';syncAppointment();},
   'room-summary':()=>{
-    const state=$('appointment-status').textContent;
-    const counts=['Admitted','Present','Started'].map(label=>label+': '+Number(state===label));
+    const candidates=examMock.appointments();
+    const counts=['Admitted','Present','Started','Submitted'].map(label=>label+': '+candidates.filter(candidate=>candidate.state===label).length);
     showDMInfo('Room 02 Summary',counts.join(' · '));
   },
   refresh:syncAppointment,
@@ -210,6 +251,7 @@ $('time-sort').addEventListener('click',()=>{
   const direction=$('time-header').getAttribute('aria-sort')==='ascending'?'descending':'ascending';
   $('time-header').setAttribute('aria-sort',direction);
   $('time-sort').textContent=direction==='ascending'?'Time ▲':'Time ▼';
+  syncAppointment();
   $('time-sort').setAttribute('aria-label','Sort by time, '+direction);
 });
 const candidateImage=document.querySelector('.candidate-photo');
@@ -229,28 +271,53 @@ $('exit-dm').addEventListener('click',dmActions.exit);
 syncAppointment();
 $('cancel-start').addEventListener('click',()=>$('start-dialog').close());
 const readinessTest = new ReadinessTest(readinessSample, {
-  onOpen(complete) {
+  get storageKey() { return examMock.attemptKey(activeAttempt); },
+  onOpen() {
     $('dm').hidden = true;
     $('exam').hidden = false;
     document.body.classList.replace('dm-layout', 'test-layout');
-    $('appointment-status').textContent = complete ? 'Submitted' : 'Started';
   },
-  onComplete() { $('appointment-status').textContent = 'Submitted'; },
+  onComplete() { examMock.move(activeAttempt,'Started','Submitted'); },
   onReturn() {
     $('exam').hidden = true;
     $('dm').hidden = false;
     document.body.classList.replace('test-layout', 'dm-layout');
     $('window-title').textContent = 'Appointment Selection';
     dmView = 'All';
-    $('dm-date').value = '2026-11-20';
+    selectedId=activeAttempt;
+    const url=new URL(location.href);
+    url.searchParams.delete('attempt');
+    url.searchParams.delete('view');
+    history.replaceState(null,'',url);
+    $('dm-date').value = examMock.sampleDate;
     $('dm-search').value = '';
     syncAppointment();
-    $('appointment-row').focus();
+    $('dm-appointments').querySelector('[aria-selected="true"]')?.focus();
   }
 });
 $('begin').addEventListener('click', () => {
   $('start-dialog').close();
-  readinessTest.open();
+  if(selected)openAttempt(selected);
 });
-readinessTest.resume();
+
+function openAttempt(candidate) {
+  if(!['Present','Started'].includes(candidate.state))return;
+  if(candidate.state==='Present'&&!examMock.move(candidate.id,'Present','Started'))return;
+  activeAttempt=candidate.id;
+  examMock.select(candidate.id);
+  const url=new URL(location.href);
+  url.searchParams.set('attempt',candidate.id);
+  history.replaceState(null,'',url);
+  if(!readinessTest.resume())readinessTest.open();
+}
+
+const candidates=examMock.appointments();
+const resumed=candidates.find(candidate=>candidate.id===activeAttempt&&['Started','Submitted'].includes(candidate.state));
+if(resumed){
+  if(!readinessTest.resume()&&resumed.state==='Started')readinessTest.open();
+} else if(params.get('view')==='test') {
+  const ready=candidates.find(candidate=>candidate.state==='Present');
+  if(ready)openAttempt(ready);
+  else showDMInfo('Start Test','Select a waiting candidate and mark them present to start a practice test.');
+}
 </script></html>

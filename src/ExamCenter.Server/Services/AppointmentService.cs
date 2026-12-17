@@ -167,9 +167,7 @@ public sealed class AppointmentService(
     public Task<IResult> AdmitAsync(Guid id, AdmitRequest req, string? idempotencyKey) =>
         Transition(id, "admit", idempotencyKey, async a =>
         {
-            Require(Permissions.AdmissionsAdmit, a.RoomId);
-            await ExpectAsync(a, req.ExpectedVersion, AppointmentStatus.Scheduled);
-            if (!a.Deliverable) throw ApiException.InvalidState("This appointment is not deliverable.", await DtoAsync(a));
+            await ValidateAdmissionAsync(a, req.ExpectedVersion);
             var missing = Enumerable.Range(1, 7).Except(req.CompletedSteps).ToList();
             if (missing.Count > 0) throw ApiException.Validation($"Admission steps not completed: {string.Join(", ", missing)}.");
             if (!req.IdVerified) throw ApiException.Validation("The identification document has not been verified.");
@@ -183,6 +181,25 @@ public sealed class AppointmentService(
             return Move(a, AppointmentStatus.Admitted, "ADMIT",
                 JsonSerializer.Serialize(new { photo = req.PhotoEvidenceId, signature = req.SignatureEvidenceId, steps = a.VerifiedSteps }));
         });
+
+    public Task<IResult> AdmitChecklistAsync(Guid id, AdmitChecklistRequest req, string? idempotencyKey) =>
+        Transition(id, "admit-checklist", idempotencyKey, async a =>
+        {
+            await ValidateAdmissionAsync(a, req.ExpectedVersion);
+            if (req.CompletedSteps is null || !req.CompletedSteps.Order().SequenceEqual(Enumerable.Range(1, 6)))
+                throw ApiException.Validation("Complete all six admission checks.");
+
+            a.VerifiedSteps = "1,2,3,4,5,6";
+            return Move(a, AppointmentStatus.Admitted, "ADMIT",
+                JsonSerializer.Serialize(new { checklist = "six-step", steps = a.VerifiedSteps }));
+        });
+
+    private async Task ValidateAdmissionAsync(Appointment a, int expectedVersion)
+    {
+        Require(Permissions.AdmissionsAdmit, a.RoomId);
+        await ExpectAsync(a, expectedVersion, AppointmentStatus.Scheduled);
+        if (!a.Deliverable) throw ApiException.InvalidState("This appointment is not deliverable.", await DtoAsync(a));
+    }
 
     public Task<IResult> RevokeAsync(Guid id, VersionedRequest req, string? idempotencyKey) =>
         Transition(id, "revoke", idempotencyKey, async a =>

@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ExamCenter.Desktop.Services;
@@ -21,12 +22,40 @@ public sealed partial class LoginViewModel(
 
     [ObservableProperty] private string _username = "";
     [ObservableProperty] private string _loginMessage = "";
+    [ObservableProperty] private ImageSource _logo = LoginBranding.LoadLogo();
 
+    public ImageSource LoginBackground => LoginBranding.Background;
     public string AppVersion => AppSettings.Version;
     public bool IsDemo => settings.Demo;
     public string DemoHint => demo.Server?.UsesImportedData == true
         ? "Sign in with an account from the imported workbook."
         : "Demo: admissions.demo · proctor.demo · supervisor.demo — password demo123";
+
+    [RelayCommand]
+    private void ChangeLogo()
+    {
+        var path = dialogs.OpenFile("Change login logo", "Image files (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp");
+        if (path is null) return;
+        try { Logo = LoginBranding.ReplaceLogo(path); }
+        catch (Exception ex) when (LoginBranding.IsImageFileError(ex))
+        {
+            dialogs.Info(Area.Dm, "Change login logo", $"The logo could not be loaded.\n\n{ex.Message}", DialogIcon.Error);
+        }
+    }
+
+    [RelayCommand]
+    private void ResetLogo()
+    {
+        try
+        {
+            LoginBranding.ResetLogo();
+            Logo = LoginBranding.DefaultLogo;
+        }
+        catch (Exception ex) when (LoginBranding.IsImageFileError(ex))
+        {
+            dialogs.Info(Area.Dm, "Reset login logo", $"The logo could not be reset.\n\n{ex.Message}", DialogIcon.Error);
+        }
+    }
 
     [RelayCommand]
     private async Task ImportDataAsync()

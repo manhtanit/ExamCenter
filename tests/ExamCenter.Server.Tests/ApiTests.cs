@@ -157,6 +157,33 @@ public sealed class TransitionTests
     }
 
     [Fact]
+    public async Task Six_step_admission_appears_in_delivery_without_photo_and_can_start()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var (dm, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var jordan = await am.FindAsync("Jordan");
+        var route = $"/api/v1/appointments/{jordan.Id}/admit-checklist";
+        var incomplete = new AdmitChecklistRequest(jordan.Version, [1, 2, 3, 4, 5]);
+        var complete = new AdmitChecklistRequest(jordan.Version, [1, 2, 3, 4, 5, 6]);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await am.PostJsonAsync(route, incomplete)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await dm.PostJsonAsync(route, complete)).StatusCode);
+        var admitted = await (await am.PostJsonAsync(route, complete, "six-checks")).ReadAsync<AppointmentDto>();
+        Assert.Equal(AppointmentStatus.Admitted, admitted.Status);
+        var replay = await (await am.PostJsonAsync(route, complete, "six-checks")).ReadAsync<AppointmentDto>();
+        Assert.Equal(admitted.Version, replay.Version);
+
+        var seen = await dm.FindAsync("Jordan");
+        Assert.Equal(jordan.Id, seen.Id);
+        Assert.Equal(AppointmentStatus.Admitted, seen.Status);
+        Assert.Null(seen.PhotoEvidenceId);
+        var present = await (await dm.PostJsonAsync($"/api/v1/appointments/{seen.Id}/mark-present", new VersionedRequest(seen.Version))).ReadAsync<AppointmentDto>();
+        var start = await (await dm.PostJsonAsync($"/api/v1/appointments/{seen.Id}/start", new StartRequest(present.Version, "WS-02"))).ReadAsync<StartResponse>();
+        Assert.Equal(ReadinessSample.FormCode, start.ExamFormCode);
+    }
+
+    [Fact]
     public async Task Admit_requires_all_steps_and_evidence()
     {
         await using var app = await TestApp.StartAsync();

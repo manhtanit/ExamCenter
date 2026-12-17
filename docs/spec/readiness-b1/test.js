@@ -161,7 +161,7 @@ class ReadinessTest {
 
   resume() {
     try {
-      const state = JSON.parse(sessionStorage.getItem(readinessStorageKey));
+      const state = JSON.parse(sessionStorage.getItem(this.callbacks.storageKey ?? readinessStorageKey));
       if (!state || !this.pages[state.index] || !state.drafts) return;
       this.state = state;
     } catch {
@@ -170,10 +170,11 @@ class ReadinessTest {
     if (this.state.returned) {
       this.callbacks.onComplete();
       this.callbacks.onReturn();
-      return;
+      return true;
     }
     this.callbacks.onOpen(this.state.complete);
     this.render();
+    return true;
   }
 
   save() {
@@ -187,7 +188,7 @@ class ReadinessTest {
       return;
     }
     try {
-      sessionStorage.setItem(readinessStorageKey, JSON.stringify(this.state));
+      sessionStorage.setItem(this.callbacks.storageKey ?? readinessStorageKey, JSON.stringify(this.state));
       return true;
     } catch {
       this.status('Browser storage is unavailable. This attempt can continue in the current tab.');
