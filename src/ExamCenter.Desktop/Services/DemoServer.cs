@@ -52,10 +52,10 @@ public sealed class DemoServer : IAsyncDisposable
         await using (var file = File.OpenRead(path))
             result = await _app!.Services.ImportWorkbookAsync(file);
         if (!result.Ok) return result;
+        UsesImportedData = true;
         DataSummary = result.Data!.Summary;
         Directory.CreateDirectory(AppSettings.DataRoot);
         File.Copy(path, ImportedFile, overwrite: true);
-        UsesImportedData = true;
         return result;
     }
 

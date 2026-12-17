@@ -53,6 +53,7 @@
                 <StackPanel Orientation="Horizontal"><TextBlock Text="Candidate:" Style="{StaticResource HeaderLabel}"/><TextBlock Text="{Binding CandidateName}"/></StackPanel>
                 <StackPanel Orientation="Horizontal"><TextBlock Text="Testing ID:" Style="{StaticResource HeaderLabel}"/><TextBlock Text="{Binding TestingId}"/></StackPanel>
                 <StackPanel Orientation="Horizontal"><TextBlock Text="Time:" Style="{StaticResource HeaderLabel}"/><TextBlock Text="{Binding TimeText}"/></StackPanel>
+                <StackPanel Orientation="Horizontal"><TextBlock Text="Room:" Style="{StaticResource HeaderLabel}"/><TextBlock Text="{Binding RoomName}"/></StackPanel>
                 <StackPanel Orientation="Horizontal"><TextBlock Text="Exam Code:" Style="{StaticResource HeaderLabel}"/><TextBlock Text="{Binding ExamCode}"/></StackPanel>
                 <StackPanel Orientation="Horizontal"><TextBlock Text="Exam Title:" Style="{StaticResource HeaderLabel}"/><TextBlock Text="{Binding ExamTitle}"/></StackPanel>
             </StackPanel>

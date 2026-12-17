@@ -11,6 +11,7 @@ public sealed class AppSettings
     public string? WorkstationId { get; init; }
     public string DefaultArea { get; init; } = Areas.Admissions;
     public string DemoTimeZoneId { get; init; } = "Asia/Ho_Chi_Minh";
+    public string? UpdateSource { get; init; }
 
     public static string DataRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExamCenter");
 
@@ -44,6 +45,7 @@ public sealed class AppSettings
             WorkstationId = Arg("--workstation") ?? NullIfEmpty(config["Workstation:Id"]),
             DefaultArea = (Arg("--area") ?? config["Workstation:DefaultArea"] ?? Areas.Admissions).ToUpperInvariant(),
             DemoTimeZoneId = config["Demo:TimeZoneId"] ?? "Asia/Ho_Chi_Minh",
+            UpdateSource = NullIfEmpty(Environment.GetEnvironmentVariable("EXAMCENTER_UPDATE_SOURCE")?.Trim()),
         };
     }
 

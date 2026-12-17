@@ -6,11 +6,15 @@ function mountReadinessExam() {
   const exam = document.getElementById('exam');
   exam.innerHTML = `
   <header class="readiness-header">
-    <div class="readiness-heading"><span class="readiness-brand">ExamCenter</span><strong id="exam-name"></strong></div>
+    <div class="readiness-heading"><span class="readiness-brand">DM</span><strong id="exam-name"></strong></div>
     <div class="readiness-status">
-      <div class="readiness-status-line"><span id="progress"></span><span id="attempt-time" hidden></span></div>
-      <ol class="readiness-sections" id="sections" aria-label="Test sections"></ol>
+      <div class="readiness-progress">
+        <div class="readiness-status-line"><label for="progress-meter">Content completed</label><span id="progress"></span></div>
+        <progress id="progress-meter" value="0"></progress>
+      </div>
+      <div class="readiness-attempt" id="attempt-time" hidden><span>Time remaining</span><strong id="attempt-value"></strong></div>
     </div>
+    <ol class="readiness-sections" id="sections" aria-label="Test sections"></ol>
   </header>
   <div class="readiness-scroll" id="test-scroll">
     <article class="readiness-card" aria-labelledby="question-title">
@@ -103,10 +107,11 @@ class ReadinessTest {
     });
     this.pages.push({ type: 'end' });
     this.ui = Object.fromEntries([
-      'exam', 'exam-name', 'sections', 'progress', 'attempt-time', 'section-label', 'question-title', 'instructions',
+      'exam', 'exam-name', 'sections', 'progress', 'progress-meter', 'attempt-time', 'attempt-value', 'section-label', 'question-title', 'instructions',
       'question-body', 'test-scroll', 'test-status', 'next', 'continue-dialog', 'continue-copy',
     ].map(id => [id, document.getElementById(id)]));
     this.ui['exam-name'].textContent = sample.title;
+    this.ui['progress-meter'].max = sample.exercise_screens;
     this.ui.next.addEventListener('click', () => this.next());
     document.getElementById('confirm-advance').addEventListener('click', () => {
       this.ui['continue-dialog'].close();
@@ -147,7 +152,8 @@ class ReadinessTest {
     const ms = this.deadline - performance.now();
     const timer = this.ui['attempt-time'];
     timer.hidden = false;
-    timer.textContent = 'Time remaining ' + readinessTime(ms);
+    const value = readinessTime(ms);
+    if (this.ui['attempt-value'].textContent !== value) this.ui['attempt-value'].textContent = value;
     if (ms > 0) return;
     clearInterval(this.attemptTicker);
     clearTimeout(this.delayedCheckpoint);
@@ -203,18 +209,17 @@ class ReadinessTest {
   }
 
   header() {
-    const completeCount = this.pages.slice(0, this.state.index).filter(page => page.position).length;
-    const current = this.page.position ? completeCount + 1 : null;
-    this.ui.progress.textContent = current
-      ? 'Exercise ' + current + ' of ' + this.sample.exercise_screens
-      : completeCount + ' of ' + this.sample.exercise_screens + ' exercises completed';
-    const section = this.page.section;
-    const done = this.page.type === 'end';
+    const completed = this.pages.slice(0, this.state.index).filter(page => page.position);
+    this.ui.progress.textContent = completed.length + ' / ' + this.sample.exercise_screens;
+    this.ui['progress-meter'].value = completed.length;
     this.ui.sections.replaceChildren(...this.sample.sections.map((part, index) => {
       const step = readinessElement('li');
-      if (section === index) step.setAttribute('aria-current', 'step');
-      const status = done || section > index ? 'Completed' : section === index ? 'Current' : 'Upcoming';
-      step.append(readinessElement('strong', part.name), readinessElement('small', status));
+      const count = completed.filter(page => page.section === index).length;
+      const current = this.page.section === index;
+      const status = count === part.exercises.length ? 'Completed' : current ? 'In progress' : 'Upcoming';
+      if (current) step.setAttribute('aria-current', 'step');
+      step.setAttribute('aria-label', part.name + ': ' + count + ' of ' + part.exercises.length + ' exercises completed. ' + status);
+      step.append(readinessElement('strong', part.name), readinessElement('small', count + '/' + part.exercises.length));
       return step;
     }));
   }
@@ -234,7 +239,8 @@ class ReadinessTest {
     instruction.hidden = !page.instruction;
     instruction.textContent = page.instruction ?? '';
     this.ui.next.disabled = false;
-    this.ui.next.textContent = page.type === 'end' ? this.state.complete ? 'Return to Delivery Manager' : 'Finish' : 'Next';
+    const returnLabel = this.callbacks.returnLabel ?? 'Return to Delivery Manager';
+    this.ui.next.textContent = page.type === 'end' ? this.state.complete ? returnLabel : 'Finish' : 'Next';
     this.ui['test-scroll'].scrollTop = 0;
     this.ui['question-body'].replaceChildren();
     const titles = {
@@ -276,7 +282,7 @@ class ReadinessTest {
     }
     if (page.type === 'end') return readinessElement('p', this.state.complete
       ? 'Your practice attempt is complete.'
-      : 'Thank you for taking the Readiness Sample Test.');
+      : 'Select Finish to complete your practice attempt.');
     if (page.type === 'short_answer') return this.shortAnswers(page);
     if (page.type === 'gap_fill') return this.gapFill(page);
     if (page.type === 'rewrite' || page.type === 'essay') return this.writing(page);
@@ -396,8 +402,8 @@ class ReadinessTest {
     const excerpt = this.passage(page.text ?? page.question);
     const stats = readinessElement('div', '', 'readiness-counts');
     const count = readinessElement('span', '', 'readiness-counter');
-    const timer = readinessElement('span', '', 'readiness-counter');
-    const wordCount = () => { count.textContent = 'Word count ' + readinessWords(input.value); };
+    const timer = readinessElement('span', '', 'readiness-counter readiness-task-time');
+    const wordCount = () => { count.textContent = 'Word count: ' + readinessWords(input.value); };
     input.addEventListener('input', wordCount);
     wordCount();
     count.hidden = page.type === 'rewrite';
@@ -410,7 +416,7 @@ class ReadinessTest {
       const reading = now < readUntil;
       excerpt.hidden = page.type === 'rewrite' && !reading;
       input.disabled = reading || now >= writeUntil;
-      const text = now >= writeUntil ? 'Time expired' : (reading ? 'Reading time ' : 'Time left ') + readinessTime((reading ? readUntil : writeUntil) - now);
+      const text = now >= writeUntil ? 'Time expired' : (reading ? 'Reading time: ' : 'Time left: ') + readinessTime((reading ? readUntil : writeUntil) - now);
       if (timer.textContent !== text) timer.textContent = text;
     };
     tick();
@@ -419,9 +425,9 @@ class ReadinessTest {
   }
 
   player(page, onEnd) {
-    const box = readinessElement('div', '', 'readiness-player');
+    const box = readinessElement('div', '', 'readiness-player readiness-playback');
     const audio = readinessElement('audio');
-    const label = readinessElement('p', 'Ready');
+    const label = readinessElement('p', 'Ready', 'readiness-media-state');
     label.setAttribute('role', 'status');
     const progress = readinessElement('progress');
     progress.max = page.audio.duration_seconds;
@@ -465,12 +471,14 @@ class ReadinessTest {
       progress.value = progress.max;
     }
     this.audio = audio;
-    box.append(readinessElement('h2', 'Play recording'), label, play, progress, audio);
+    const controls = readinessElement('div', '', 'readiness-media-controls');
+    controls.append(play, label);
+    box.append(readinessElement('h2', 'Playback'), controls, progress, audio);
     return box;
   }
 
   speakerCheck() {
-    const box = readinessElement('div', '', 'readiness-stack');
+    const box = readinessElement('div', '', 'readiness-stack readiness-equipment');
     box.append(readinessElement('p', 'Play the test tone and check that you can hear it clearly.'));
     box.append(readinessButton('Play test tone', async () => {
       try { await this.tone(0.45); }
@@ -504,7 +512,7 @@ class ReadinessTest {
   }
 
   microphoneCheck() {
-    const box = readinessElement('div', '', 'readiness-stack');
+    const box = readinessElement('div', '', 'readiness-stack readiness-equipment');
     box.append(readinessElement('p', 'Record a short sample, play it back and check that your voice is clear.'));
     box.append(this.recorder(this.page));
     return box;
@@ -512,9 +520,18 @@ class ReadinessTest {
 
   recorder(page, connectToPlayer) {
     const isCheck = page.type === 'mic_check';
-    const box = readinessElement('div', '', 'readiness-player');
-    const label = readinessElement('p', 'Waiting');
+    const box = readinessElement('div', '', 'readiness-player readiness-recording');
+    const label = readinessElement('p', isCheck ? 'Ready' : 'Waiting for playback', 'readiness-media-state');
     label.setAttribute('role', 'status');
+    const countdown = readinessElement('strong', '', 'readiness-media-clock');
+    countdown.hidden = true;
+    countdown.setAttribute('aria-label', 'Preparation time remaining');
+    const level = readinessElement('meter');
+    level.max = 1;
+    level.high = .85;
+    level.value = 0;
+    level.hidden = true;
+    level.setAttribute('aria-label', 'Microphone level');
     const draft = this.draft;
     const recorded = readinessElement('audio');
     recorded.controls = true;
@@ -587,6 +604,7 @@ class ReadinessTest {
         });
         recorder.start();
         if (!isCheck) this.tone().catch(() => {});
+        this.showMicrophoneLevel(stream, level);
         label.textContent = 'Recording';
         stop.hidden = false;
         this.ui.next.disabled = true;
@@ -600,25 +618,33 @@ class ReadinessTest {
         record.disabled = false;
       }
     };
-    const record = readinessButton(isCheck ? 'Record test sample' : 'Start recording', arm);
+    const record = readinessButton(isCheck ? 'Record test sample' : 'Record', arm);
     const stop = readinessButton('Stop recording', () => this.stopRecording());
     stop.hidden = true;
-    box.append(readinessElement('h2', isCheck ? 'Test recording' : 'Record response'), label, record, stop, recorded, confirm);
+    const heading = readinessElement('div', '', 'readiness-media-heading');
+    heading.append(readinessElement('h2', isCheck ? 'Test recording' : 'Record response'), countdown);
+    const controls = readinessElement('div', '', 'readiness-media-controls');
+    controls.append(record, stop, label);
+    box.append(heading, controls, level, recorded, confirm);
     if (draft.recording || draft.checked) {
       label.textContent = isCheck ? 'Equipment check completed' : 'Response recorded';
       record.disabled = !isCheck;
     } else if (!isCheck && !connectToPlayer) {
       const recordAt = this.state.entered + 25_000;
+      label.textContent = 'Preparing';
+      countdown.hidden = false;
+      record.disabled = true;
       const tick = () => {
-        if (Date.now() >= recordAt) {
+        const remaining = recordAt - Date.now();
+        if (remaining <= 0) {
           clearInterval(this.pageTicker);
           label.textContent = 'Ready to record';
           record.disabled = false;
+          countdown.hidden = true;
           return;
         }
-        record.disabled = true;
-        const text = 'Beginning in ' + Math.ceil((recordAt - Date.now()) / 1000) + ' seconds';
-        if (label.textContent !== text) label.textContent = text;
+        const text = readinessTime(remaining);
+        if (countdown.textContent !== text) countdown.textContent = text;
       };
       this.pageTicker = setInterval(tick, 200);
       tick();
@@ -637,7 +663,37 @@ class ReadinessTest {
     if (this.activeRecorder?.state === 'recording') this.activeRecorder.stop();
   }
 
+  showMicrophoneLevel(stream, meter) {
+    let source;
+    try {
+      const context = this.audioContext ??= new AudioContext();
+      source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      this.micMonitor = { source, meter };
+      context.resume().then(() => {
+        if (this.micMonitor?.source !== source) return;
+        meter.hidden = false;
+        this.micTicker = setInterval(() => {
+          analyser.getFloatTimeDomainData(samples);
+          const meanSquare = samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length;
+          meter.value = Math.min(1, Math.sqrt(meanSquare) * 4);
+        }, 100);
+      }).catch(() => {});
+    } catch {
+      source?.disconnect();
+    }
+  }
+
   stopInput() {
+    clearInterval(this.micTicker);
+    if (this.micMonitor) {
+      this.micMonitor.source.disconnect();
+      this.micMonitor.meter.hidden = true;
+      this.micMonitor = null;
+    }
     this.inputStream?.getTracks().forEach(track => track.stop());
     this.inputStream = null;
   }

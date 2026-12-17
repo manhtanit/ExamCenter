@@ -40,6 +40,60 @@ public sealed record AppointmentQuery(
 public sealed class AppointmentService(
     ExamCenterDb db, StaffContext staff, SiteTime siteTime, TimeProvider clock, IdempotencyStore idempotency, EvidenceStore evidenceStore)
 {
+    public async Task<IResult> CreateFromCandidateSetupAsync(CreateCandidateAppointmentRequest req, string? key)
+    {
+        const string route = "candidate-setup";
+        if (string.IsNullOrWhiteSpace(key)) throw ApiException.Validation("An Idempotency-Key is required.");
+        if (string.IsNullOrWhiteSpace(req.FirstName) || string.IsNullOrWhiteSpace(req.LastName) || string.IsNullOrWhiteSpace(req.RegId))
+            throw ApiException.Validation("FirstName, LastName and RegID are required.");
+        if (!DateTime.TryParseExact($"{req.Date}T{req.Time}", "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+            throw ApiException.Validation("Enter Date as YYYY-MM-DD and Time as HH:MM.");
+        if (string.IsNullOrWhiteSpace(req.RoomCode)) throw ApiException.Validation("RoomCode is required.");
+
+        var roomCode = req.RoomCode.Trim().ToUpperInvariant();
+        var room = await db.Rooms.SingleOrDefaultAsync(r => r.SiteCode == staff.SiteCode && r.Code == roomCode)
+                   ?? throw ApiException.Validation($"Room {roomCode} does not exist at this site.");
+        Require(Permissions.AdmissionsRead, room.Id);
+        Require(Permissions.AdmissionsAdmit, room.Id);
+        Require(Permissions.DeliveryRead, room.Id);
+        Require(Permissions.DeliveryMarkPresent, room.Id);
+        Require(Permissions.DeliveryStart, room.Id);
+
+        if (await idempotency.FindAsync(key, staff.StaffId, route) is { } replay) return replay;
+        if (staff.WorkstationId is { } workstationId &&
+            !await db.Workstations.AsNoTracking().AnyAsync(w => w.Id == workstationId && w.SiteCode == staff.SiteCode && w.RoomId == room.Id))
+            throw ApiException.Validation($"Workstation {workstationId} is not in {room.Name}. Use that room's workstation for Candidate setup.");
+
+        var zone = await siteTime.ZoneAsync(staff.SiteCode);
+        if (zone.IsInvalidTime(local)) throw ApiException.Validation("That time does not exist in the site's time zone.");
+        var candidate = new Candidate
+        {
+            Id = Guid.NewGuid(), FirstName = req.FirstName.Trim(), LastName = req.LastName.Trim(), Phone = req.Phone?.Trim(),
+        };
+        candidate.TestingId = $"DM-{candidate.Id:N}".ToUpperInvariant();
+        var appointment = new Appointment
+        {
+            Id = Guid.NewGuid(), SiteCode = staff.SiteCode, RoomId = room.Id, Room = room, Candidate = candidate,
+            CandidateId = candidate.Id, Ccid = req.Ccid?.Trim(), RegId = req.RegId.Trim(), StartsAt = SiteTime.ToUtc(local, zone),
+            Client = "Exam Center English", ExamCode = ReadinessSample.FormCode, ExamFormCode = ReadinessSample.FormCode,
+            ExamTitle = ReadinessSample.Title, LengthMinutes = ReadinessSample.DurationMinutes, Status = AppointmentStatus.Scheduled,
+        };
+        db.Appointments.Add(appointment);
+        db.Events.Add(NewEvent(appointment, appointment.Status, appointment.Status, "CREATE_APPOINTMENT", null));
+        var response = ToDto(appointment, zone);
+        try
+        {
+            await idempotency.SaveAsync(key, staff.StaffId, route, 200, response);
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            if (await idempotency.FindAsync(key, staff.StaffId, route) is { } concurrentReplay) return concurrentReplay;
+            throw;
+        }
+        return Results.Ok(response);
+    }
+
     // ---------- Reads ----------
 
     public async Task<PagedResult<AppointmentDto>> ListAsync(AppointmentQuery q)
@@ -186,13 +240,31 @@ public sealed class AppointmentService(
         Transition(id, "admit-checklist", idempotencyKey, async a =>
         {
             await ValidateAdmissionAsync(a, req.ExpectedVersion);
-            if (req.CompletedSteps is null || !req.CompletedSteps.Order().SequenceEqual(Enumerable.Range(1, 6)))
-                throw ApiException.Validation("Complete all six admission checks.");
-
-            a.VerifiedSteps = "1,2,3,4,5,6";
-            return Move(a, AppointmentStatus.Admitted, "ADMIT",
-                JsonSerializer.Serialize(new { checklist = "six-step", steps = a.VerifiedSteps }));
+            return CompleteChecklistAdmission(a, req.CompletedSteps);
         });
+
+    public Task<IResult> AdmitAndStartAsync(Guid id, AdmitChecklistRequest req, string? idempotencyKey) =>
+        Transition(id, "admit-and-start", idempotencyKey, async a =>
+        {
+            await ValidateAdmissionAsync(a, req.ExpectedVersion);
+            Require(Permissions.DeliveryMarkPresent, a.RoomId);
+            Require(Permissions.DeliveryStart, a.RoomId);
+            Require(Permissions.DeliveryRead, a.RoomId);
+            var attempt = await PrepareAttemptAsync(a, staff.WorkstationId);
+            CompleteChecklistAdmission(a, req.CompletedSteps);
+            Move(a, AppointmentStatus.Present, "MARK_PRESENT", null);
+            return StartAttempt(a, attempt);
+        });
+
+    private Func<object> CompleteChecklistAdmission(Appointment a, IReadOnlyList<int> completedSteps)
+    {
+        if (completedSteps is null || !completedSteps.Order().SequenceEqual(Enumerable.Range(1, 6)))
+            throw ApiException.Validation("Complete all six admission checks.");
+
+        a.VerifiedSteps = "1,2,3,4,5,6";
+        return Move(a, AppointmentStatus.Admitted, "ADMIT",
+            JsonSerializer.Serialize(new { checklist = "six-step", steps = a.VerifiedSteps }));
+    }
 
     private async Task ValidateAdmissionAsync(Appointment a, int expectedVersion)
     {
@@ -238,35 +310,45 @@ public sealed class AppointmentService(
             Require(Permissions.DeliveryStart, a.RoomId);
             await ExpectAsync(a, req.ExpectedVersion, AppointmentStatus.Present);
 
-            var workstationId = req.WorkstationId ?? staff.WorkstationId;
-            if (workstationId is not null)
-            {
-                var ws = await db.Workstations.AsNoTracking().FirstOrDefaultAsync(w => w.Id == workstationId && w.SiteCode == a.SiteCode);
-                if (ws is null || ws.RoomId != a.RoomId) throw ApiException.Validation($"Workstation {workstationId} is not in {a.Room!.Name}.");
-            }
-            else if (a.RequiresWorkstation)
-            {
-                throw ApiException.Validation("This exam requires a workstation. Configure the workstation ID and try again.");
-            }
-
-            var form = await db.ExamForms.AsNoTracking()
-                .Where(f => f.Code == a.ExamFormCode && f.IsReady)
-                .OrderByDescending(f => f.Version).FirstOrDefaultAsync();
-            if (form is null)
-                throw new ApiException(409, ErrorCodes.ExamNotReady, "The exam content is not ready. The appointment stays Present; try again later.", await DtoAsync(a));
-
-            var now = clock.GetUtcNow();
-            var attempt = new ExamAttempt
-            {
-                Id = Guid.NewGuid(), AppointmentId = a.Id, ExamFormCode = form.Code, ExamFormVersion = form.Version,
-                WorkstationId = workstationId, StartedAt = now, ExpiresAt = now.AddMinutes(form.DurationMinutes),
-            };
-            db.Attempts.Add(attempt);
-            a.WorkstationId = workstationId;
-            Move(a, AppointmentStatus.Started, "START",
-                JsonSerializer.Serialize(new { attempt = attempt.Id, form = form.Code, version = form.Version }));
-            return () => new StartResponse(attempt.Id, form.Code, form.Version, attempt.ExpiresAt, ToDtoUnsafe(a));
+            var attempt = await PrepareAttemptAsync(a, req.WorkstationId ?? staff.WorkstationId);
+            return StartAttempt(a, attempt);
         });
+    }
+
+    private async Task<ExamAttempt> PrepareAttemptAsync(Appointment a, string? workstationId)
+    {
+        if (workstationId is not null)
+        {
+            var ws = await db.Workstations.AsNoTracking().FirstOrDefaultAsync(w => w.Id == workstationId && w.SiteCode == a.SiteCode);
+            if (ws is null || ws.RoomId != a.RoomId) throw ApiException.Validation($"Workstation {workstationId} is not in {a.Room!.Name}.");
+        }
+        else if (a.RequiresWorkstation)
+        {
+            throw ApiException.Validation("This exam requires a workstation. Configure the workstation ID and try again.");
+        }
+
+        var form = await db.ExamForms.AsNoTracking()
+            .Where(f => f.Code == a.ExamFormCode && f.IsReady)
+            .OrderByDescending(f => f.Version).FirstOrDefaultAsync();
+        if (form is null)
+            throw new ApiException(409, ErrorCodes.ExamNotReady,
+                $"The exam content is not ready. The appointment stays {AppointmentStatusText.Label(a.Status)}; try again later.", await DtoAsync(a));
+
+        var now = clock.GetUtcNow();
+        return new ExamAttempt
+        {
+            Id = Guid.NewGuid(), AppointmentId = a.Id, ExamFormCode = form.Code, ExamFormVersion = form.Version,
+            WorkstationId = workstationId, StartedAt = now, ExpiresAt = now.AddMinutes(form.DurationMinutes),
+        };
+    }
+
+    private Func<object> StartAttempt(Appointment a, ExamAttempt attempt)
+    {
+        db.Attempts.Add(attempt);
+        a.WorkstationId = attempt.WorkstationId;
+        Move(a, AppointmentStatus.Started, "START",
+            JsonSerializer.Serialize(new { attempt = attempt.Id, form = attempt.ExamFormCode, version = attempt.ExamFormVersion }));
+        return () => new StartResponse(attempt.Id, attempt.ExamFormCode, attempt.ExamFormVersion, attempt.ExpiresAt, ToDtoUnsafe(a));
     }
 
     public async Task<CaseDto> ReportInvalidIdAsync(Guid id, ReportCaseRequest req)

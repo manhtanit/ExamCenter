@@ -104,6 +104,9 @@ public sealed record AppointmentDetailDto(
     Guid? SignatureEvidenceId,
     Guid? AttemptId);
 
+public sealed record CreateCandidateAppointmentRequest(string FirstName, string LastName, string? Phone,
+    string? Ccid, string RegId, string Date, string Time, string RoomCode);
+
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 
 /// <summary>Number of appointments per site-local date and hour (Schedule grid).</summary>

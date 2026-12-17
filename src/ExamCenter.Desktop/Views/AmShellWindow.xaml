@@ -71,7 +71,7 @@
                                   Visibility="{Binding CanOpenDelivery, Converter={StaticResource VisibleWhen}}"/>
                     </MenuItem>
                     <MenuItem Header="_Help">
-                        <MenuItem Header="_About Exam Center" Command="{Binding AboutCommand}"/>
+                        <MenuItem Header="_About DM" Command="{Binding AboutCommand}"/>
                     </MenuItem>
                 </Menu>
             </DockPanel>

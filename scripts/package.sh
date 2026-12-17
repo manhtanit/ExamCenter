@@ -23,7 +23,7 @@ vpk $DIRECTIVE pack \
   --packVersion "$VERSION" \
   --packDir "$PUBLISH" \
   --mainExe ExamCenter.exe \
-  --packTitle "Exam Center" \
+  --packTitle "DM" \
   --packAuthors "Exam Center" \
   --icon src/ExamCenter.Desktop/Assets/app.ico \
   --shortcuts Desktop,StartMenuRoot \

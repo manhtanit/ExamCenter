@@ -146,7 +146,7 @@
         </StackPanel>
 
         <!-- Appointments -->
-        <DataGrid Grid.Row="2" Style="{StaticResource AmGrid}" ItemsSource="{Binding Appointments}" SelectedItem="{Binding SelectedRow}"
+        <DataGrid x:Name="AppointmentsGrid" Grid.Row="2" Style="{StaticResource AmGrid}" ItemsSource="{Binding Appointments}" SelectedItem="{Binding SelectedRow}"
                   c:Behaviors.ScrollSelectionIntoView="True" AutomationProperties.Name="Appointments">
             <DataGrid.RowStyle>
                 <Style TargetType="DataGridRow">

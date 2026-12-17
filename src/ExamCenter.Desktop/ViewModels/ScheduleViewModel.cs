@@ -50,17 +50,19 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private readonly ApiClient _api;
     private readonly SessionState _session;
     private readonly DialogService _dialogs;
+    private readonly AppNavigator _navigator;
     private List<AppointmentDto> _loaded = [];
     private bool _initialized;
     private bool _rebuilding;
     private int _countsVersion;
     private int _listVersion;
 
-    public ScheduleViewModel(ApiClient api, SessionState session, DialogService dialogs)
+    public ScheduleViewModel(ApiClient api, SessionState session, DialogService dialogs, AppNavigator navigator)
     {
         _api = api;
         _session = session;
         _dialogs = dialogs;
+        _navigator = navigator;
         var today = session.SiteNow.Date;
         _weekStart = today.AddDays(-(int)today.DayOfWeek);
         BuildGrid();
@@ -70,6 +72,8 @@ public sealed partial class ScheduleViewModel : ObservableObject
     public ObservableCollection<HourRow> Rows { get; } = [];
     public ObservableCollection<ScheduleRow> Appointments { get; } = [];
     public IReadOnlyList<string> SortOptions => SortChoices;
+    internal AppointmentDto? InitialAppointment { get; set; }
+    internal event Action<ScheduleRow>? InitialAppointmentSelected;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WeekHeader))]
@@ -119,6 +123,22 @@ public sealed partial class ScheduleViewModel : ObservableObject
     public async Task ActivateAsync()
     {
         if (_initialized) return;
+        if (InitialAppointment is { } appointment)
+        {
+            var start = SessionState.ParseLocal(appointment.LocalStart);
+            WeekStart = start.Date.AddDays(-(int)start.DayOfWeek);
+            BuildGrid(start.Hour);
+            if (!await LoadCountsAsync()) return;
+            _initialized = true;
+            InitialAppointment = null;
+            var bookedCell = Rows.First(row => row.Hour == start.Hour).Cells[(int)start.DayOfWeek];
+            bookedCell.IsSelected = true;
+            SelectedCell = bookedCell;
+            await LoadAppointmentsAsync(appointment.Id);
+            if (SelectedRow is { } row && row.Id == appointment.Id)
+                InitialAppointmentSelected?.Invoke(row);
+            return;
+        }
         if (!await LoadCountsAsync()) return; // retried on the next activation / F5
         _initialized = true;
         var today = _session.SiteNow.Date;
@@ -138,7 +158,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
         var hour = SelectedCell?.Hour;
         var dayOffset = SelectedCell is null ? (int?)null : (SelectedCell.Date - WeekStart).Days;
         WeekStart = WeekStart.AddDays(days);
-        BuildGrid();
+        BuildGrid(hour);
         await LoadCountsAsync();
         if (hour is not null && dayOffset is not null)
             await SelectCellAsync(Rows.First(r => r.Hour == hour).Cells[dayOffset.Value]);
@@ -190,10 +210,12 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private async Task AdmitAsync()
     {
         var row = SelectedRow!;
-        var vm = new AdmissionStepsViewModel(row.Appointment, _api, _dialogs, _session);
+        var vm = new AdmissionStepsViewModel(row.Appointment, _api, _dialogs, _session, _navigator);
         var admitted = _dialogs.ShowModal(new Views.AdmissionStepsWindow(), vm);
+        if (vm.StartedTest is { } started)
+            _navigator.OpenTest(started, Area.Am);
         await RefreshAsync();
-        if (admitted)
+        if (admitted && vm.StartedTest is null)
             _dialogs.Info(Area.Am, "Admitted", $"{row.Candidate} has been admitted.", DialogIcon.Info, maxWidth: 265);
     }
 
@@ -233,12 +255,12 @@ public sealed partial class ScheduleViewModel : ObservableObject
 
     // ---------- Loading ----------
 
-    private void BuildGrid()
+    private void BuildGrid(int? featuredHour = null)
     {
         Days.Clear();
         for (var i = 0; i < 7; i++) Days.Add(WeekStart.AddDays(i).ToString("ddd d", Formats.En));
         Rows.Clear();
-        for (var h = FirstHour; h <= LastHour; h++)
+        for (var h = Math.Min(FirstHour, featuredHour ?? FirstHour); h <= Math.Max(LastHour, featuredHour ?? LastHour); h++)
         {
             var hour = h;
             Rows.Add(new HourRow(hour, Enumerable.Range(0, 7).Select(d => new HourCell(WeekStart.AddDays(d), hour)).ToList()));

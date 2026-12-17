@@ -1,4 +1,4 @@
-# Exam Center
+# DM
 
 App Windows cho điểm thi, theo spec [docs/spec/exam-center-desktop-spec.md](docs/spec/exam-center-desktop-spec.md):
 
@@ -14,13 +14,15 @@ Giao diện app bằng tiếng Anh, đúng như spec.
 
 Nhấp đúp `ExamCenter-win-Setup.exe`. Bộ cài:
 - Cài vào `%LOCALAPPDATA%\ExamCenter`, không cần quyền admin.
-- Tạo shortcut **Exam Center** ở Desktop và Start Menu, rồi mở app.
+- Tạo shortcut **DM** ở Desktop và Start Menu, rồi mở app.
 - Cài Microsoft Edge WebView2 Runtime nếu Windows chưa có. Runtime này dùng cho màn thi Readiness.
 
 App kèm sẵn .NET runtime và mặc định chạy chế độ demo, dùng các tài khoản ở bảng bên dưới.
 
 Mở nút bánh răng trên màn Login để chọn **Change logo…** hoặc **Reset logo**. Logo tùy chỉnh được lưu trên máy.
 Gỡ cài đặt trong **Settings → Apps → Installed apps**.
+
+Trong cùng menu, **Candidate setup…** lưu hồ sơ và lịch B1 ở `%LOCALAPPDATA%\ExamCenter\candidate-setup.json`. Khi mở lại DM, nhập lại mật khẩu đã đặt trong form. AM chọn lịch của thí sinh sau khi đăng nhập. Với cấu hình máy chủ riêng, tài khoản dùng Candidate setup cần quyền tiếp nhận và mở bài ở phòng đã chọn.
 
 Tạo bộ cài (chạy được trên Linux, macOS hoặc Git Bash trên Windows; cần .NET 10 SDK và `dotnet tool install -g vpk`):
 ```
@@ -31,6 +33,14 @@ Bản này **chưa ký số**:
 - Smart App Control có thể chặn bộ cài. Xem [câu hỏi thường gặp của Microsoft](https://support.microsoft.com/en-gb/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions).
 
 Muốn phát hành thật cần chứng chỉ ký số, ví dụ Azure Trusted Signing. Có chứng chỉ thì đặt `SIGN_TEMPLATE` (lệnh ký, trong đó `{{file}}` là file cần ký) trước khi chạy script.
+
+### Cập nhật tại chỗ
+
+Từ v0.2.4, mở bánh răng trên màn Login rồi chọn **Check for Updates…**. Khi có bản mới, chọn **Update and restart**. Velopack thay thư mục chương trình `current` và giữ dữ liệu nằm bên ngoài thư mục đó, gồm Candidate setup, file Excel đã nhập và logo tùy chỉnh.
+
+- Để các máy dùng cùng nguồn, đặt biến môi trường `EXAMCENTER_UPDATE_SOURCE` thành đường dẫn đầy đủ tới thư mục cập nhật hoặc địa chỉ HTTPS của nguồn tin cậy. Nếu chưa đặt biến này, app sẽ mở hộp thoại chọn thư mục.
+- Đưa `releases.win.json` và các gói `.nupkg` mà file này liệt kê vào cùng nguồn. Các tệp được tạo trong `artifacts/installer` khi chạy `scripts/package.sh`. Repo GitHub hiện là riêng tư nên máy trạm cần một nguồn mà chúng có quyền đọc, chẳng hạn thư mục dùng chung nội bộ.
+- Bản v0.2.3 chưa có mục cập nhật. Nếu dùng Setup.exe để chuyển từ bản đó sang bản có nút cập nhật, sao lưu `%LOCALAPPDATA%\ExamCenter\data.xlsx` và thư mục `branding` ra ngoài thư mục cài trước khi chạy Setup. Setup có thể thay toàn bộ thư mục cài khi cài đè.
 
 ## Nhập toàn bộ dữ liệu từ file Excel (.xlsx)
 
@@ -65,7 +75,7 @@ Cần .NET 10 SDK. Script tìm `dotnet` trong `PATH` và `~/.dotnet/dotnet`.
 ./scripts/run-local.sh
 ```
 
-Mở [Exam Center Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Bản mock giữ trạng thái thí sinh trong cùng tab. Nhập chữ vào cả hai ô Login để mở **Admissions Manager**, chọn một lịch **Prepared** và hoàn tất sáu mục **Admit**. Quay về trang Local Preview trong cùng tab, mở **Delivery Manager**, rồi chọn **Mark Present → Start → Start Test**. Đề mẫu **Readiness Sample Test B1** có 10 màn hình bài tập và 4 tệp MP3 cục bộ. Trang đầu có lối vào trực tiếp từng màn và công cụ **Webcam Check** riêng.
+Mở [DM Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Bản mock giữ trạng thái thí sinh trong cùng tab. Nhập chữ vào cả hai ô Login để mở **Admissions Manager**, chọn một lịch **Prepared** và hoàn tất sáu mục **Admit**. Sau bước sáu, bấm **Admit** trong hộp thoại xác nhận để mở ngay màn làm bài của thí sinh. Đề mẫu **Readiness Sample Test B1** có 10 màn hình bài tập và 4 tệp MP3 cục bộ. Trang đầu có lối vào trực tiếp từng màn và công cụ **Webcam Check** riêng.
 
 Script chạy API Exam Center thật trên `127.0.0.1`, khởi tạo dữ liệu demo trong SQLite và lưu trạng thái ở `${XDG_STATE_HOME:-$HOME/.local/state}/exam-center`. Nếu bản xem trước đang chạy, script in địa chỉ để mở lại. Nếu cổng thuộc ứng dụng khác, dùng `EXAMCENTER_PORT=5075 ./scripts/run-local.sh`. Dùng `EXAMCENTER_STATE_DIR` cùng một cổng riêng để chạy demo với dữ liệu riêng. Nhấn `Ctrl+C` trong terminal đang chạy server để dừng.
 
@@ -84,7 +94,9 @@ dotnet run --project src/ExamCenter.Desktop
 Ở chế độ demo, app chạy luôn API bên trong, trên `127.0.0.1`, dùng SQLite. Không cần cài server hay PostgreSQL.
 Mỗi lần mở app, dữ liệu demo được tạo lại từ đầu trong `%LOCALAPPDATA%\ExamCenter\demo`.
 
-| Tài khoản (mật khẩu `demo123`) | Quyền |
+Với dữ liệu mẫu tích hợp, điền chữ vào cả hai ô rồi bấm **Login**. Tên bất kỳ dùng quyền Supervisor Demo. Dùng các tên dưới đây để thử từng vai trò. Tài khoản từ Excel hoặc server riêng vẫn dùng mật khẩu được cấp.
+
+| Tên đăng nhập demo | Quyền |
 |---|---|
 | `admissions.demo` | AM: xem lịch, Admit, Revoke, xem số điện thoại |
 | `proctor.demo` | DM: chỉ Room 02 (Mark Present, Start) |
@@ -107,15 +119,10 @@ Room 01 cũng có lịch, trong đó có thí sinh có tên bản địa. Ngày 
 
 ### Luồng thử từ đầu đến cuối (khoảng 10 phút)
 
-1. Đăng nhập `supervisor.demo`. App mở **Schedule** của AM, ô 3:00pm hôm nay được chọn.
-2. Chọn **Jordan, Alex** rồi bấm **Admit**. Tick ô xác nhận và bấm **Next step** ở từng bước. Bước 3 có thêm **Report invalid ID**. Sau bước 6, bấm **Admit** trong hộp thoại xác nhận. Hộp thoại **Admitted** hiện ra, cột **A** được tick.
-3. **Services → Delivery Manager**. Lịch Jordan hiện ở **Appointment Selection**. Luồng sáu bước lưu thông tin xác nhận, nên ô ảnh của lịch này hiển thị trạng thái **Photo unavailable**.
-4. Bấm **Mark Present**, rồi **Start**, rồi **Start Test**. Màn làm bài mở toàn màn hình.
-   - Câu trả lời tự lưu; đổi phần vẫn giữ nội dung.
-   - Bấm **Review & Submit**, rồi **Submit Test**.
-   - Sau khi nộp, bấm **Close (proctor)** để quay về.
-   - Giám thị thoát giữa chừng (không nộp bài) bằng `Ctrl+Shift+F12`.
-5. Mở **Start** lại trên lịch đang **Started** thì app mở đúng phiên thi cũ, không tạo phiên mới.
+1. Điền chữ vào cả hai ô rồi bấm **Login**. Dùng tên bất kỳ ngoài `admissions.demo` và `proctor.demo` để truy cập cả AM và DM. App mở **Schedule** của AM, ô 3:00pm hôm nay được chọn.
+2. Chọn **Jordan, Alex** rồi bấm **Admit**. Tick ô xác nhận và bấm **Next step** ở từng bước. Bước 3 có thêm **Report invalid ID**. Sau bước 6, bấm **Admit** trong hộp thoại xác nhận để mở ngay bài thi ở máy trạm của phòng.
+3. Sau khi hoàn tất bài B1, bấm **Finish** và **Return to Admissions Manager**. Nếu đã đóng bài giữa chừng, có thể dùng **Start** trên lịch đang **Started** trong Delivery Manager để mở lại cùng lượt thi.
+4. Nếu dùng tài khoản chỉ có quyền Admissions, **Admit** vẫn lưu lịch. Tài khoản có quyền Delivery có thể bắt đầu bài từ **Appointment Selection**.
 
 ### Nếu Windows chặn app (Smart App Control)
 

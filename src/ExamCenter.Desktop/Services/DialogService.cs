@@ -40,6 +40,12 @@ public sealed class DialogService
         return dlg.ShowDialog(ActiveWindow) == true ? dlg.FileName : null;
     }
 
+    public string? PickFolder(string title)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        return dlg.ShowDialog(ActiveWindow) == true ? dlg.FolderName : null;
+    }
+
     public bool ShowMessage(Area area, MessageViewModel vm)
     {
         Window window = area == Area.Am ? new AmMessageWindow() : new DmMessageWindow();

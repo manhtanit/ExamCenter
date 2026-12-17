@@ -1,7 +1,7 @@
 <Window x:Class="ExamCenter.Desktop.Views.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Exam Center - Login"
+        Title="DM - Login"
         Width="880" Height="440"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="NoResize"
@@ -131,7 +131,7 @@
         </Border>
         <Border Height="66" Background="White" BorderBrush="#CCD7E3" BorderThickness="0,0,0,1" VerticalAlignment="Top">
             <Image Source="{Binding Logo}" Width="184" MaxHeight="44" Stretch="Uniform" HorizontalAlignment="Left" Margin="24,0,0,0"
-                   AutomationProperties.Name="Exam Center login logo"/>
+                   AutomationProperties.Name="DM login logo"/>
         </Border>
         <StackPanel Margin="24,0,24,8" VerticalAlignment="Bottom">
             <StackPanel.Style>
@@ -167,6 +167,8 @@
                             Click="OpenSettings_Click" AutomationProperties.Name="Login settings" ToolTip="Login settings">
                         <Button.ContextMenu>
                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                <MenuItem Header="Candidate setup…" Click="OpenCandidateSetup_Click"/>
+                                <Separator/>
                                 <MenuItem Header="Change logo…" Command="{Binding ChangeLogoCommand}"/>
                                 <MenuItem Header="Reset logo" Command="{Binding ResetLogoCommand}"/>
                                 <Separator/>
@@ -178,6 +180,8 @@
                                     <MenuItem Header="Save template…" Command="{Binding GetTemplateCommand}"/>
                                     <MenuItem Header="Reset to demo data" Command="{Binding ResetDataCommand}"/>
                                 </MenuItem>
+                                <Separator/>
+                                <MenuItem Header="{Binding UpdateMenuText}" Command="{Binding CheckForUpdatesCommand}"/>
                                 <MenuItem Header="{Binding AppVersion, StringFormat='Version {0}'}" IsEnabled="False"/>
                             </ContextMenu>
                         </Button.ContextMenu>

@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exam Center - Appointment Selection Preview</title>
+<title>DM - Appointment Selection Preview</title>
 <link rel="stylesheet" href="exam-center-ui.css">
-<link rel="stylesheet" href="readiness-b1/test.css">
+<link rel="stylesheet" href="readiness-b1/test.css?v=2">
 <style>
 :root{font:14px Tahoma,Arial,sans-serif;color:#20241e;background:#6b7160;--classic:#d4d0c8;--olive:#747950;--selection:#303728;--rule:#c7cec8;--ink:#263f45;--paper:#fffefb}*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;padding:20px;min-width:320px}button,input,textarea{font:inherit}button{color:inherit;cursor:pointer}
@@ -144,17 +144,20 @@ body.dm-layout .window.minimized{min-height:0;height:auto;resize:none}
 <dialog id="dm-info-dialog" aria-labelledby="dm-info-title">
 <h2 id="dm-info-title"></h2><p id="dm-info-copy"></p>
 <div class="button-set"><form method="dialog"><button class="test-button primary">OK</button></form></div></dialog>
-<script src="mock-flow.js"></script>
+<script src="mock-flow.js?v=bookings"></script>
 <script src="readiness-b1/sample-data.js"></script>
-<script src="readiness-b1/test.js"></script>
+<script src="readiness-b1/test.js?v=2"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 let dmView='Waiting';
 let selectedId=examMock.selected();
 const params=new URLSearchParams(location.search);
+const launchedFromAdmission=params.get('from')==='admit';
+const dmTitle=document.title;
 let activeAttempt=params.get('attempt');
 let selected;
+$('dm-date').value=examMock.appointments().find(candidate=>candidate.id===selectedId)?.date??examMock.sampleDate;
 $('mock-operator').textContent=examMock.username()||'proctor.demo';
 
 function appointmentRow(candidate) {
@@ -182,9 +185,8 @@ function appointmentRow(candidate) {
 function syncAppointment(){
   const query=$('dm-search').value.trim().toLowerCase();
   const waiting=['Admitted','Present','Started'];
-  const items=$('dm-date').value===examMock.sampleDate
-    ?examMock.appointments().filter(candidate=>(dmView==='All'||waiting.includes(candidate.state))&&candidate.fullName.toLowerCase().includes(query))
-    :[];
+  const items=examMock.appointments().filter(candidate=>candidate.date===$('dm-date').value&&
+    (dmView==='All'||waiting.includes(candidate.state))&&candidate.fullName.toLowerCase().includes(query));
   if($('time-header').getAttribute('aria-sort')==='descending')items.reverse();
   selected=items.find(candidate=>candidate.id===selectedId)??items[0];
   selectedId=selected?.id;
@@ -272,15 +274,24 @@ syncAppointment();
 $('cancel-start').addEventListener('click',()=>$('start-dialog').close());
 const readinessTest = new ReadinessTest(readinessSample, {
   get storageKey() { return examMock.attemptKey(activeAttempt); },
+  returnLabel: launchedFromAdmission ? 'Return to Admissions Manager' : 'Return to Delivery Manager',
   onOpen() {
+    document.title=examMock.examTitle+' — DM';
     $('dm').hidden = true;
     $('exam').hidden = false;
     document.body.classList.replace('dm-layout', 'test-layout');
   },
   onComplete() { examMock.move(activeAttempt,'Started','Submitted'); },
   onReturn() {
+    if(launchedFromAdmission){
+      const schedule=new URL('am-schedule-preview.html',location.href);
+      schedule.searchParams.set('appointment',activeAttempt);
+      location.assign(schedule.href);
+      return;
+    }
     $('exam').hidden = true;
     $('dm').hidden = false;
+    document.title=dmTitle;
     document.body.classList.replace('test-layout', 'dm-layout');
     $('window-title').textContent = 'Appointment Selection';
     dmView = 'All';
@@ -289,7 +300,7 @@ const readinessTest = new ReadinessTest(readinessSample, {
     url.searchParams.delete('attempt');
     url.searchParams.delete('view');
     history.replaceState(null,'',url);
-    $('dm-date').value = examMock.sampleDate;
+    $('dm-date').value = examMock.appointments().find(candidate=>candidate.id===activeAttempt)?.date??examMock.sampleDate;
     $('dm-search').value = '';
     syncAppointment();
     $('dm-appointments').querySelector('[aria-selected="true"]')?.focus();

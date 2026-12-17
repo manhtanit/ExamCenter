@@ -23,12 +23,18 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
     private readonly AppointmentDto _appointment;
     private readonly ApiClient _api;
     private readonly DialogService _dialogs;
+    private readonly AppNavigator _navigator;
+    private readonly bool _canStartAfterAdmission;
 
-    public AdmissionStepsViewModel(AppointmentDto appointment, ApiClient api, DialogService dialogs, SessionState session)
+    public AdmissionStepsViewModel(AppointmentDto appointment, ApiClient api, DialogService dialogs, SessionState session, AppNavigator navigator)
     {
         _appointment = appointment;
         _api = api;
         _dialogs = dialogs;
+        _navigator = navigator;
+        _canStartAfterAdmission = session.Has(Permissions.DeliveryMarkPresent, appointment.RoomId)
+                                  && session.Has(Permissions.DeliveryStart, appointment.RoomId)
+                                  && session.Has(Permissions.DeliveryRead, appointment.RoomId);
         var local = SessionState.ParseLocal(appointment.LocalStart);
         CandidateName = $"{appointment.CandidateLastName}, {appointment.CandidateFirstName}";
         TimeText = Formats.Long(local);
@@ -70,9 +76,11 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
     public string CandidateName { get; }
     public string TestingId => _appointment.TestingId;
     public string TimeText { get; }
+    public string RoomName => _appointment.RoomName;
     public string ExamCode => _appointment.ExamCode;
     public string ExamTitle => _appointment.ExamTitle;
     public bool CanReportCase { get; }
+    public StartResponse? StartedTest { get; private set; }
     public ObservableCollection<AdmissionStep> Steps { get; }
 
     [ObservableProperty]
@@ -136,8 +144,13 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
 
     private async Task AdmitAsync()
     {
+        if (_canStartAfterAdmission && !_navigator.CanOpenTest(Area.Am, ExamCode)) return;
+
+        var nextAction = _canStartAfterAdmission
+            ? $"Admit {CandidateName} and start the test?"
+            : $"Admit {CandidateName}? A Delivery operator can start the test.";
         if (!_dialogs.Confirm(Area.Am, "Confirm Admission",
-                $"Admit {CandidateName}?\n\nTime: {TimeText}\nRoom: {_appointment.RoomName}\nExam: {_appointment.ExamTitle}",
+                $"{nextAction}\n\nTime: {TimeText}\nRoom: {_appointment.RoomName}\nExam: {_appointment.ExamTitle}",
                 okText: "Admit"))
             return;
 
@@ -146,12 +159,16 @@ public sealed partial class AdmissionStepsViewModel : WindowViewModel
         try
         {
             var completedSteps = Steps.Where(step => step.IsComplete).Select(step => step.Number).ToArray();
-            await _api.AdmitChecklistAsync(_appointment.Id,
-                new AdmitChecklistRequest(_appointment.Version, completedSteps),
-                key: $"admit-checklist-{_appointment.Id}-{_appointment.Version}");
+            var request = new AdmitChecklistRequest(_appointment.Version, completedSteps);
+            if (_canStartAfterAdmission)
+                StartedTest = await _api.AdmitAndStartAsync(_appointment.Id, request,
+                    key: $"admit-and-start-{_appointment.Id}-{_appointment.Version}");
+            else
+                await _api.AdmitChecklistAsync(_appointment.Id, request,
+                    key: $"admit-checklist-{_appointment.Id}-{_appointment.Version}");
             Close(true);
         }
-        catch (ApiCallException ex) when (ex.IsConflict)
+        catch (ApiCallException ex) when (ex.IsConflict && ex.Error.Code != ErrorCodes.ExamNotReady)
         {
             _dialogs.Info(Area.Am, "Admission", ex.Message + "\n\nReturn to Schedule to see the current status.", DialogIcon.Warning);
             Close(false);

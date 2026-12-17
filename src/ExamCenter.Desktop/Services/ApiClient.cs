@@ -71,6 +71,9 @@ public sealed class ApiClient
     public Task<AppointmentDetailDto> AppointmentAsync(Guid id) =>
         SendAsync<AppointmentDetailDto>(HttpMethod.Get, $"api/v1/appointments/{id}", null);
 
+    public Task<AppointmentDto> CreateCandidateAppointmentAsync(CreateCandidateAppointmentRequest request, string key) =>
+        SendAsync<AppointmentDto>(HttpMethod.Post, "api/v1/appointments/candidate-setup", request, idempotencyKey: key);
+
     public async Task<EvidenceDto> UploadEvidenceAsync(Guid appointmentId, string kind, byte[] png)
     {
         var content = new ByteArrayContent(png);
@@ -86,6 +89,9 @@ public sealed class ApiClient
 
     public Task<AppointmentDto> AdmitChecklistAsync(Guid id, AdmitChecklistRequest req, string key) =>
         SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/admit-checklist", req, idempotencyKey: key);
+
+    public Task<StartResponse> AdmitAndStartAsync(Guid id, AdmitChecklistRequest req, string key) =>
+        SendAsync<StartResponse>(HttpMethod.Post, $"api/v1/appointments/{id}/admit-and-start", req, idempotencyKey: key);
 
     public Task<AppointmentDto> RevokeAsync(Guid id, int version, string key) =>
         SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/revoke-admission", new VersionedRequest(version), idempotencyKey: key);

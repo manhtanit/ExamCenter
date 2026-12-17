@@ -21,10 +21,10 @@ Màn Readiness của ExamCenter dùng bố cục dưới đây để giữ thứ
 
 | Vùng | Hiển thị và bố trí |
 |---|---|
-| Đầu cửa sổ | Một dải tím than gọn. Nhận diện **ExamCenter** và tên đề ở trái, tiến độ và ba phần ở phải. Các phần hiển thị **Current**, **Upcoming** hoặc **Completed**. Đồng hồ lượt thi xuất hiện trên desktop khi có thời hạn. |
-| Hướng dẫn | Dòng hướng dẫn tiếng Anh đặt sát đầu vùng làm bài, trước học liệu. Tiêu đề dạng câu cung cấp tên cho vùng nội dung và cho trình đọc màn hình. |
+| Đầu cửa sổ | Thanh xanh navy hiển thị tên đề, **Content completed** và đồng hồ toàn bài trên desktop khi có thời hạn. Dải dưới đánh dấu phần hiện tại và hiển thị số bài đã hoàn thành trong mỗi phần. |
+| Hướng dẫn | Tiêu đề tác vụ và hướng dẫn tiếng Anh đặt trước học liệu. Dòng ngữ cảnh cho biết đang ở bài nào trong phần. |
 | Học liệu và câu trả lời | Vùng làm bài sáng, phẳng và mở, không có thẻ lớn bao trang. Dạng đọc dài đặt đoạn đọc bên trái, ví dụ và các ô ngắn bên phải. Dạng điền khuyết đặt thông báo và lựa chọn cạnh ảnh minh họa. Dạng mô tả ảnh đặt ảnh cạnh vùng ghi âm. Dạng viết đặt đề phía trên ô nhập rộng. Màn hẹp xếp các cột thành một. |
-| Điều khiển âm thanh | Khối **Play recording** gọn có nút phát, trạng thái bằng chữ và thanh tiến trình. Khối **Record response** hiện thời gian chuẩn bị và trạng thái ghi. Các câu nghe rồi nói xếp hai khối ở giữa, khối phát ở trên. Câu đọc thành tiếng đặt khối ghi phía trên đoạn văn. |
+| Điều khiển âm thanh | Khối **Playback** có nút phát, trạng thái bằng chữ và thanh tiến trình. Khối **Record response** có đếm ngược khi chuẩn bị, trạng thái ghi và chỉ báo mức mic khi thu. Các câu nghe rồi nói xếp hai khối ở giữa, khối phát ở trên. Câu đọc thành tiếng đặt khối ghi phía trên đoạn văn. |
 | Cuối cửa sổ | Nút **Next** hoặc **Finish** đặt giữa chân màn. Vùng nội dung cuộn độc lập để nút và tiến độ luôn thấy được. Thông báo lưu hoặc lỗi xuất hiện ở chân màn khi cần. |
 
 Giữ tỉ lệ ảnh, bao toàn bộ vùng ảnh mô tả và dùng nhãn gắn với từng điều khiển. Thứ tự focus theo thứ tự đọc. Hỗ trợ Tab, Shift+Tab, kích hoạt nút bằng Enter hoặc Space, chọn radio bằng phím mũi tên và đổi trạng thái từ được chọn bằng Space. Chuyển focus vào tiêu đề hướng dẫn khi đổi trang. Bộ đếm cập nhật trực quan theo giây, trình đọc màn hình chỉ nhận các mốc quan trọng và thay đổi trạng thái.

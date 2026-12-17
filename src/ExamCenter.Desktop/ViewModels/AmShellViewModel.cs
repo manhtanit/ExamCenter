@@ -31,7 +31,7 @@ public sealed partial class AmShellViewModel : WindowViewModel
         UpdateConnection();
     }
 
-    public string Title => $"Exam Center — Admissions Manager (Site {_session.SiteCode})" + (_settings.Demo ? " — DEMO" : "");
+    public string Title => $"DM — Admissions Manager (Site {_session.SiteCode})" + (_settings.Demo ? " — DEMO" : "");
     public ScheduleViewModel Schedule { get; }
     public ExamMonitorViewModel Monitor { get; }
     public bool CanOpenDelivery => _session.HasArea(Areas.Delivery);
@@ -86,8 +86,8 @@ public sealed partial class AmShellViewModel : WindowViewModel
     }
 
     [RelayCommand]
-    private void About() => _dialogs.Info(Area.Am, "About Exam Center",
-        $"Exam Center — Admissions Manager\nVersion {AppSettings.Version}\nSite {_session.SiteCode} · {_session.Current?.SiteName}");
+    private void About() => _dialogs.Info(Area.Am, "About DM",
+        $"DM — Admissions Manager\nVersion {AppSettings.Version}\nSite {_session.SiteCode} · {_session.Current?.SiteName}");
 
     protected override bool CanClose()
     {
@@ -97,7 +97,7 @@ public sealed partial class AmShellViewModel : WindowViewModel
         return true;
     }
 
-    private bool ConfirmExit() => _dialogs.Confirm(Area.Am, "Exit", "Exit Exam Center and sign out?", okText: "Exit");
+    private bool ConfirmExit() => _dialogs.Confirm(Area.Am, "Exit", "Exit DM and sign out?", okText: "Exit");
 
     private void UpdateConnection()
     {

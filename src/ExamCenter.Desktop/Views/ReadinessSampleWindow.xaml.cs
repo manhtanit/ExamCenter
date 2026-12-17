@@ -48,7 +48,7 @@ public partial class ReadinessSampleWindow
                         LaunchPanel.Visibility = Visibility.Collapsed;
                         Player.Focus();
                     }
-                    else ShowError("The practice page could not be loaded. Retry or return to Delivery Manager.");
+                    else ShowError("The practice page could not be loaded. Retry or close the test.");
                 };
             }
             Player.CoreWebView2?.Navigate(Page);
@@ -60,7 +60,7 @@ public partial class ReadinessSampleWindow
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException
                                    or IOException or UnauthorizedAccessException)
         {
-            ShowError("ExamCenter could not open the practice test. Retry or return to Delivery Manager.");
+            ShowError("DM could not open the practice test. Retry or close the test.");
         }
     }
 

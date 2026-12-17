@@ -184,6 +184,66 @@ public sealed class TransitionTests
     }
 
     [Fact]
+    public async Task Admit_and_start_creates_one_attempt_and_leaves_prepared_on_validation_failure()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo", "WS-02");
+        var (wrongRoom, _) = await app.LoginAsync("supervisor.demo", "WS-01");
+        var (supervisor, _) = await app.LoginAsync("supervisor.demo", "WS-02");
+        var appointment = await am.FindAsync("Jordan");
+        var route = $"/api/v1/appointments/{appointment.Id}/admit-and-start";
+        var complete = new AdmitChecklistRequest(appointment.Version, [1, 2, 3, 4, 5, 6]);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await am.PostJsonAsync(route, complete)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await wrongRoom.PostJsonAsync(route, complete)).StatusCode);
+        var incomplete = complete with { CompletedSteps = [1, 2, 3, 4, 5] };
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await supervisor.PostJsonAsync(route, incomplete)).StatusCode);
+        Assert.Equal(appointment, await am.FindAsync("Jordan"));
+
+        var started = await (await supervisor.PostJsonAsync(route, complete, "admit-and-start")).ReadAsync<StartResponse>();
+        var replay = await (await supervisor.PostJsonAsync(route, complete, "admit-and-start")).ReadAsync<StartResponse>();
+        Assert.Equal(started, replay);
+        Assert.Equal(appointment.Id, started.Appointment.Id);
+        Assert.Equal(AppointmentStatus.Started, started.Appointment.Status);
+        Assert.Equal(appointment.Version + 3, started.Appointment.Version);
+        Assert.Equal(ReadinessSample.FormCode, started.ExamFormCode);
+        Assert.Equal(HttpStatusCode.OK, (await supervisor.GetAsync($"/api/v1/test-attempts/{started.AttemptId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Candidate_setup_books_the_requested_slot_and_opens_the_test_after_admission()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo", "WS-02");
+        var (supervisor, _) = await app.LoginAsync("supervisor.demo", "WS-02");
+        const string route = "/api/v1/appointments/candidate-setup";
+        var booking = new CreateCandidateAppointmentRequest("An", "Nguyen", "0900000100", "00042", "00073",
+            "2026-12-14", "09:00", "R02");
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await am.PostJsonAsync(route, booking, "no-delivery")).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity,
+            (await supervisor.PostJsonAsync(route, booking with { RoomCode = "R01" }, "wrong-room")).StatusCode);
+        var registered = await (await supervisor.PostJsonAsync(route, booking, "candidate")).ReadAsync<AppointmentDto>();
+        var replay = await (await supervisor.PostJsonAsync(route, booking, "candidate")).ReadAsync<AppointmentDto>();
+        Assert.Equal(registered.Id, replay.Id);
+        Assert.Equal(AppointmentStatus.Scheduled, registered.Status);
+        Assert.Equal("2026-12-14T09:00", registered.LocalStart);
+        Assert.Equal("00042", registered.Ccid);
+        Assert.Equal("00073", registered.RegId);
+        var slot = await (await am.GetAsync("/api/v1/appointments?date=2026-12-14&hour=9&ccid=00042")).ReadAsync<PagedResult<AppointmentDto>>();
+        Assert.Equal(registered.Id, Assert.Single(slot.Items).Id);
+        var detail = await (await am.GetAsync($"/api/v1/appointments/{registered.Id}")).ReadAsync<AppointmentDetailDto>();
+        Assert.Equal("0900000100", detail.Phone);
+
+        var admission = new AdmitChecklistRequest(registered.Version, [1, 2, 3, 4, 5, 6]);
+        var started = await (await supervisor.PostJsonAsync($"/api/v1/appointments/{registered.Id}/admit-and-start", admission, "new-student-start"))
+            .ReadAsync<StartResponse>();
+        Assert.Equal(registered.Id, started.Appointment.Id);
+        Assert.Equal(AppointmentStatus.Started, started.Appointment.Status);
+        Assert.Equal(ReadinessSample.FormCode, started.ExamFormCode);
+    }
+
+    [Fact]
     public async Task Admit_requires_all_steps_and_evidence()
     {
         await using var app = await TestApp.StartAsync();

@@ -14,7 +14,7 @@ nativeWebView?.addEventListener('message', ({ data }) => {
 });
 
 function requestDesktop(action, state) {
-  if (!nativeWebView) return Promise.reject(new Error('Open this test from Delivery Manager in the ExamCenter desktop app.'));
+  if (!nativeWebView) return Promise.reject(new Error('Open this test in the DM desktop app.'));
   return new Promise((resolve, reject) => {
     const id = ++sequence;
     const timeout = setTimeout(() => {
@@ -31,7 +31,9 @@ const launchError = document.getElementById('launch-error');
 const retry = document.getElementById('retry-launch');
 const close = document.getElementById('close-launch');
 const exam = document.getElementById('exam');
+let returnLabel;
 const desktopTest = new ReadinessTest(readinessSample, {
+  get returnLabel() { return returnLabel; },
   onOpen() {
     launchStatus.hidden = true;
     exam.hidden = false;
@@ -47,7 +49,9 @@ async function loadAttempt() {
   close.hidden = true;
   launchError.hidden = true;
   try {
-    desktopTest.openDesktop(await requestDesktop('load'));
+    const attempt = await requestDesktop('load');
+    returnLabel = attempt.returnLabel;
+    desktopTest.openDesktop(attempt);
   } catch (error) {
     launchError.textContent = error.message;
     launchError.hidden = false;

@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exam Center - Login</title>
+<title>DM - Login</title>
 <link rel="icon" href="branding/app-icon.png" type="image/png">
-<link rel="stylesheet" href="login.css?v=login-classic">
+<link rel="stylesheet" href="login.css?v=saved-setup">
 <main class="login-stage">
 <div class="brand-band">
-  <div class="login-logo default" id="logo-preview"><img id="login-logo" src="branding/login-logo.png" alt="Exam Center login logo"></div>
+  <div class="login-logo default" id="logo-preview"><img id="login-logo" src="branding/login-logo.png" alt="DM login logo"></div>
 </div>
-<section class="splash" aria-label="Exam Center startup">
-  <span class="splash-label">Exam Center</span>
+<section class="splash" aria-label="DM startup">
+  <span class="splash-label">DM</span>
 </section>
 <section class="dialog" aria-labelledby="dialog-title">
   <header class="caption">
-    <span id="dialog-title">Exam Center - Login</span>
+    <span id="dialog-title">DM - Login</span>
     <button type="button" id="open-settings" aria-label="Login settings" aria-haspopup="dialog" aria-controls="login-settings" title="Login settings">⚙</button>
   </header>
   <form id="form" class="form" method="post">
@@ -41,32 +41,200 @@
   <output id="appearance-status" class="appearance-status" aria-live="polite"></output>
   <p class="preview-label">Mock preview</p>
   <form method="dialog" class="settings-actions">
+    <button type="button" id="open-candidate-setup">Candidate setup…</button>
+    <button type="button" id="check-updates">Check for Updates…</button>
     <button type="submit">Done</button>
   </form>
 </dialog>
+<dialog id="candidate-setup" aria-labelledby="candidate-setup-title">
+  <h2 id="candidate-setup-title">Candidate setup</h2>
+  <form id="candidate-setup-form" method="dialog">
+    <fieldset>
+      <legend>Sign-in details</legend>
+      <label class="field">User<input id="setup-user" autocomplete="off" required autofocus></label>
+      <label class="field">Password<input id="setup-password" type="password" autocomplete="off" required></label>
+    </fieldset>
+    <fieldset>
+      <legend>Candidate details</legend>
+      <p class="setup-hint">This setup is saved in this browser. Sign in to open the B1 appointment in AM.</p>
+      <div class="setup-fields setup-name">
+        <label class="field">FirstName<input id="setup-first-name" autocomplete="off" required></label>
+        <label class="field">LastName<input id="setup-last-name" autocomplete="off" required></label>
+      </div>
+      <div class="setup-fields setup-identifiers">
+        <label class="field">Phone<input id="setup-phone" type="tel" autocomplete="off"></label>
+        <label class="field">CCID<input id="setup-ccid" autocomplete="off"></label>
+        <label class="field">RegID<input id="setup-reg-id" autocomplete="off" required></label>
+      </div>
+      <div class="setup-fields setup-identifiers">
+        <label class="field">Date<input id="setup-date" type="date" value="2026-12-14" required></label>
+        <label class="field">Time<input id="setup-time" type="time" value="09:00" required></label>
+        <label class="field">RoomCode<input id="setup-room" value="R02" autocomplete="off" required></label>
+      </div>
+    </fieldset>
+    <div class="settings-actions">
+      <button type="submit" value="cancel" formnovalidate>Cancel</button>
+      <button type="submit" value="continue">Continue to Login</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="login-info"><p id="login-info-copy"></p><form method="dialog"><button>OK</button></form></dialog>
-<script src="../mock-flow.js"></script>
+<script src="../mock-flow.js?v=saved-setup"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 $('open-settings').addEventListener('click',()=>$('login-settings').showModal());
-$('form').addEventListener('input',()=>{$('login-message').textContent='';});
-$('form').addEventListener('submit',event=>{
+const setupFields={firstName:'setup-first-name',lastName:'setup-last-name',phone:'setup-phone',ccid:'setup-ccid',
+  regId:'setup-reg-id',date:'setup-date',time:'setup-time',roomCode:'setup-room'};
+const candidateSetupKey='examcenter.mock.candidate-setup.v1';
+const savedSetupError='Saved Candidate setup could not be read. Open Candidate setup to replace it.';
+let savedSetup=null;
+let setupLoadFailed=false;
+let setupVersion=0;
+let checkingLogin=false;
+const candidateSetup=$('candidate-setup');
+function restoreCandidateSetup(){
+  try{
+    const stored=localStorage.getItem(candidateSetupKey);
+    const setup=stored===null?null:JSON.parse(stored);
+    if(stored!==null&&(!setup?.id||!setup.username||!setup.appointment||!Array.isArray(setup.salt)||setup.salt.length!==16||
+      !Array.isArray(setup.hash)||setup.hash.length!==32))throw new Error('Incomplete saved setup.');
+    savedSetup=setup;
+    setupLoadFailed=false;
+    if(setup)$('username').value=setup.username;
+  }catch{
+    savedSetup=null;
+    setupLoadFailed=true;
+    $('login-message').textContent=savedSetupError;
+  }
+}
+restoreCandidateSetup();
+window.addEventListener('storage',event=>{
+  if(event.key===candidateSetupKey||event.key===null)restoreCandidateSetup();
+});
+async function hashSetupPassword(password,salt){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:100000},key,256);
+  return new Uint8Array(bits);
+}
+$('open-candidate-setup').addEventListener('click',()=>{
+  $('login-settings').close();
+  setupVersion++;
+  $('setup-user').value=savedSetup?.username??$('username').value;
+  for(const [field,id] of Object.entries(setupFields))$(id).value=savedSetup?.appointment[field]??$(id).defaultValue;
+  candidateSetup.returnValue='';
+  candidateSetup.showModal();
+});
+for(const id of ['setup-user','setup-password',...Object.values(setupFields)]){
+  $(id).addEventListener('input',()=>$(id).setCustomValidity(''));
+}
+$('candidate-setup-form').addEventListener('submit',async event=>{
+  if(event.submitter?.value==='cancel')return;
   event.preventDefault();
+  const user=$('setup-user'), password=$('setup-password');
+  if(!user.value.trim())user.setCustomValidity('Enter a user name.');
+  if(!password.value.trim())password.setCustomValidity('Enter a password.');
+  for(const field of ['firstName','lastName','regId']){
+    const input=$(setupFields[field]);
+    if(!input.value.trim())input.setCustomValidity('Enter a value.');
+  }
+  const room=$('setup-room');
+  const roomCode=room.value.trim().toUpperCase();
+  if(!examMock.hasRoom(roomCode))room.setCustomValidity('Enter R01 or R02.');
+  if(!event.currentTarget.reportValidity())return;
+  const draft=Object.fromEntries(Object.entries(setupFields).map(([field,id])=>[field,$(id).value.trim()]));
+  draft.roomCode=roomCode;
+  const username=user.value.trim();
+  const version=setupVersion;
+  const submit=event.submitter;
+  if(submit)submit.disabled=true;
+  try{
+    const salt=crypto.getRandomValues(new Uint8Array(16));
+    const hash=await hashSetupPassword(password.value,salt);
+    if(version!==setupVersion||!candidateSetup.open)return;
+    const sameBooking=savedSetup?.username===username&&Object.keys(setupFields).every(field=>savedSetup.appointment[field]===draft[field]);
+    const setup={id:sameBooking?savedSetup.id:crypto.randomUUID(),username,appointment:draft,salt:[...salt],hash:[...hash]};
+    localStorage.setItem(candidateSetupKey,JSON.stringify(setup));
+    savedSetup=setup;
+    setupLoadFailed=false;
+    $('username').value=username;
+    $('password').value='';
+    $('login-message').textContent='Re-enter the password from Candidate setup.';
+    candidateSetup.close('continue');
+  }catch{
+    if(version===setupVersion&&candidateSetup.open){
+      password.setCustomValidity('Could not save Candidate setup. Check browser storage and try again.');
+      password.reportValidity();
+    }
+  }finally{
+    if(submit)submit.disabled=false;
+  }
+});
+candidateSetup.addEventListener('close',()=>{
+  for(const id of ['setup-user','setup-password']){
+    $(id).value='';
+    $(id).setCustomValidity('');
+  }
+  for(const id of Object.values(setupFields))$(id).setCustomValidity('');
+  $(candidateSetup.returnValue==='continue'?'password':'open-settings').focus();
+});
+$('form').addEventListener('input',()=>{$('login-message').textContent='';});
+$('form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(checkingLogin)return;
+  if(setupLoadFailed){
+    $('login-message').textContent=savedSetupError;
+    return;
+  }
   const username=$('username').value.trim();
-  const password=$('password').value.trim();
-  if(!username||!password){
+  const password=$('password').value;
+  if(!username||!password.trim()){
     $('login-message').textContent='Enter text in both fields.';
     $(username?'password':'username').focus();
     return;
   }
-  examMock.signIn(username);
-  $('password').value='';
-  location.assign('../am-schedule-preview.html');
+  checkingLogin=true;
+  try{
+    const setup=savedSetup;
+    if(setup){
+      const actual=await hashSetupPassword(password,new Uint8Array(setup.salt));
+      if(setup!==savedSetup)return;
+      if(username!==setup.username||!setup.hash.every((byte,index)=>byte===actual[index])){
+        $('login-message').textContent='User and password must match Candidate setup.';
+        $('password').value='';
+        $('password').focus();
+        return;
+      }
+    }
+    const schedule=new URL('../am-schedule-preview.html',location.href);
+    if(setup){
+      const id=examMock.addCandidate(setup.id,setup.appointment);
+      examMock.select(id);
+      schedule.searchParams.set('appointment',id);
+    }
+    examMock.signIn(username);
+    $('password').value='';
+    location.assign(schedule.href);
+  }catch{
+    $('login-message').textContent='Could not save Candidate setup. Check browser storage and try again.';
+  }finally{
+    checkingLogin=false;
+  }
 });
-for(const [id,message] of [['login-help','Enter any username and password to open the mock Admissions Manager.'],['exit','Close this browser tab to exit the login preview.']]){
-  $(id).addEventListener('click',()=>{$('login-info-copy').textContent=message;$('login-info').showModal();});
-}
+$('login-help').addEventListener('click',()=>{
+  $('login-info-copy').textContent=savedSetup?'Use the same user and password as in Candidate setup.'
+    :'Enter any username and password to open the mock Admissions Manager.';
+  $('login-info').showModal();
+});
+$('check-updates').addEventListener('click',()=>{
+  $('login-settings').close();
+  $('login-info-copy').textContent='To install an update, choose Check for Updates in the desktop app. This browser preview shows the menu only.';
+  $('login-info').showModal();
+});
+$('exit').addEventListener('click',()=>{
+  $('login-info-copy').textContent='Close this browser tab to exit the login preview.';
+  $('login-info').showModal();
+});
 let backgroundUrl;
 let backgroundRequest=0;
 $('background-file').addEventListener('change',async event=>{

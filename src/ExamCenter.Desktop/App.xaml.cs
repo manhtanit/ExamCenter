@@ -28,7 +28,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Exam Center could not start.\n\n{ex.Message}", "Exam Center", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"DM could not start.\n\n{ex.Message}", "DM", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -42,7 +42,7 @@ public partial class App : Application
 
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        MessageBox.Show(e.Exception.Message, "Exam Center", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(e.Exception.Message, "DM", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

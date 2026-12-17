@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
-  <title>Readiness Sample Test B1 — ExamCenter</title>
-  <link rel="stylesheet" href="test.css">
+  <title>Readiness Sample Test B1 — DM</title>
+  <link rel="stylesheet" href="test.css?v=2">
   <script defer src="sample-data.js"></script>
-  <script defer src="test.js"></script>
+  <script defer src="test.js?v=2"></script>
   <script defer src="desktop.js"></script>
 </head>
 <body class="test-layout">
@@ -17,7 +17,7 @@
       <p id="launch-error" hidden></p>
       <div>
         <button type="button" class="test-button primary" id="retry-launch" hidden>Retry</button>
-        <button type="button" class="test-button" id="close-launch" hidden>Return to Delivery Manager</button>
+        <button type="button" class="test-button" id="close-launch" hidden>Close test</button>
       </div>
     </section>
     <section id="exam" class="readiness" hidden aria-label="Readiness practice test"></section>

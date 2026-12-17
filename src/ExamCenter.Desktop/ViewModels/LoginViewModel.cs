@@ -1,9 +1,14 @@
+using System.Text.Json;
 using System.Windows.Controls;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ExamCenter.Contracts;
 using ExamCenter.Desktop.Services;
 using ExamCenter.Server.Services;
+using Velopack;
+using Velopack.Locators;
+using Velopack.Sources;
 
 namespace ExamCenter.Desktop.ViewModels;
 
@@ -11,14 +16,62 @@ public sealed partial class LoginViewModel(
     ApiClient api, SessionState session, AppNavigator navigator, DialogService dialogs, AppSettings settings, DemoHandle demo) : WindowViewModel
 {
     private const string XlsxFilter = "Excel workbook (*.xlsx)|*.xlsx";
+    private static readonly CreateCandidateAppointmentRequest DefaultCandidateSetup =
+        new("", "", "", "", "", "2026-12-14", "09:00", "R02");
+
+    private SavedCandidateSetup? _savedCandidateSetup;
+    private bool _candidateSetupLoadFailed;
+
+    public CreateCandidateAppointmentRequest CandidateSetup => _savedCandidateSetup?.Appointment ?? DefaultCandidateSetup;
+
+    protected override void OnLoaded()
+    {
+        try
+        {
+            _savedCandidateSetup = CandidateSetupStore.Load();
+            if (_savedCandidateSetup is { } saved) Username = saved.Username;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _candidateSetupLoadFailed = true;
+            LoginMessage = "Saved Candidate setup could not be read. Open Candidate setup to replace it.";
+        }
+    }
+
+    public bool SaveCandidateSetup(CreateCandidateAppointmentRequest candidate, string username, string password)
+    {
+        var key = _savedCandidateSetup is { } existing && existing.Appointment == candidate && existing.Username == username
+            ? existing.Key : $"candidate-setup-{Guid.NewGuid():N}";
+        var setup = new SavedCandidateSetup(key, username, PasswordHasher.Hash(password), candidate);
+        try
+        {
+            CandidateSetupStore.Save(setup);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LoginMessage = "Candidate setup could not be saved. Check access to the app's data folder and try again.";
+            return false;
+        }
+
+        _savedCandidateSetup = setup;
+        _candidateSetupLoadFailed = false;
+        Username = username;
+        LoginMessage = "Re-enter the password from Candidate setup.";
+        return true;
+    }
 
     /// <summary>Import before sign-in only exists in standalone mode; a real server imports with ExamCenter.Api --import.</summary>
     public bool CanImport => demo.Server is not null;
     public string DataSource => demo.Server is { } s ? (s.UsesImportedData ? "Data: imported workbook" : "Data: built-in demo") : "";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(LoginCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LoginCommand), nameof(CheckForUpdatesCommand))]
     private bool _isSigningIn;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateMenuText))]
+    [NotifyCanExecuteChangedFor(nameof(LoginCommand), nameof(CheckForUpdatesCommand), nameof(ExitCommand))]
+    private bool _isUpdating;
 
     [ObservableProperty] private string _username = "";
     [ObservableProperty] private string _loginMessage = "";
@@ -26,10 +79,12 @@ public sealed partial class LoginViewModel(
 
     public ImageSource LoginBackground => LoginBranding.Background;
     public string AppVersion => AppSettings.Version;
+    public string UpdateMenuText => IsUpdating ? "Updating DM…" : "Check for Updates…";
     public bool IsDemo => settings.Demo;
-    public string DemoHint => demo.Server?.UsesImportedData == true
-        ? "Sign in with an account from the imported workbook."
-        : "Demo: admissions.demo · proctor.demo · supervisor.demo — password demo123";
+    private bool IsBuiltInDemo => IsDemo && demo.Server is { UsesImportedData: false };
+    public string DemoHint => IsBuiltInDemo
+        ? "Enter a user name and password to sign in to the built-in demo."
+        : "Sign in with an account from the imported workbook.";
 
     [RelayCommand]
     private void ChangeLogo()
@@ -57,10 +112,73 @@ public sealed partial class LoginViewModel(
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (ImportDataCommand.IsRunning || ResetDataCommand.IsRunning) return;
+
+        const string title = "DM Updates";
+        var locator = VelopackLocator.Current;
+        if (locator.CurrentlyInstalledVersion is null)
+        {
+            dialogs.Info(Area.Dm, title, "Open an installed copy of DM to check for updates.");
+            return;
+        }
+
+        var source = settings.UpdateSource ?? dialogs.PickFolder("Choose the DM update folder");
+        if (source is null) return;
+
+        IsUpdating = true;
+        try
+        {
+            var manager = new UpdateManager(CreateUpdateSource(source));
+            var update = await manager.CheckForUpdatesAsync();
+            if (update is null)
+            {
+                dialogs.Info(Area.Dm, title, $"You already have the latest version available from this source ({AppVersion}).");
+                return;
+            }
+
+            var release = update.TargetFullRelease;
+            if (!string.Equals(release.PackageId, locator.AppId, StringComparison.OrdinalIgnoreCase))
+            {
+                dialogs.Info(Area.Dm, title, "This update package is for a different application.", DialogIcon.Warning);
+                return;
+            }
+
+            if (!dialogs.Confirm(Area.Dm, title, $"Install version {release.Version}? DM will restart after downloading the update.",
+                    okText: "Update and restart"))
+                return;
+
+            await manager.DownloadUpdatesAsync(update);
+            manager.WaitExitThenApplyUpdates(release, silent: false, restart: true,
+                restartArgs: Environment.GetCommandLineArgs().Skip(1).ToArray());
+            navigator.Exit();
+        }
+        catch (Exception ex)
+        {
+            dialogs.Info(Area.Dm, title, $"DM could not complete the update.\n\n{ex.Message}", DialogIcon.Error);
+        }
+        finally
+        {
+            IsUpdating = false;
+        }
+    }
+
+    private static IUpdateSource CreateUpdateSource(string source)
+    {
+        if (Path.IsPathFullyQualified(source)) return new SimpleFileSource(new DirectoryInfo(source));
+        if (Uri.TryCreate(source, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps)
+            return new SimpleWebSource(url.AbsoluteUri);
+        throw new ArgumentException("The update source must be an HTTPS address or a full folder path.");
+    }
+
+    private bool CanCheckForUpdates() => !IsSigningIn && !IsUpdating;
+
     [RelayCommand]
     private async Task ImportDataAsync()
     {
-        if (demo.Server is not { } server) return;
+        if (IsSigningIn || IsUpdating || ResetDataCommand.IsRunning || demo.Server is not { } server) return;
         var path = dialogs.OpenFile("Import data", XlsxFilter);
         if (path is null) return;
 
@@ -119,7 +237,7 @@ public sealed partial class LoginViewModel(
     [RelayCommand]
     private async Task ResetDataAsync()
     {
-        if (demo.Server is not { } server) return;
+        if (IsSigningIn || IsUpdating || ImportDataCommand.IsRunning || demo.Server is not { } server) return;
         if (!dialogs.Confirm(Area.Dm, "Reset to demo data",
                 "Replace all data with the built-in demo data? The imported workbook is forgotten.", okText: "Reset", icon: DialogIcon.Warning))
             return;
@@ -148,18 +266,51 @@ public sealed partial class LoginViewModel(
     [RelayCommand(CanExecute = nameof(CanLogin))]
     private async Task LoginAsync(PasswordBox? box)
     {
-        if (box is null) return;
+        if (box is null || ImportDataCommand.IsRunning || ResetDataCommand.IsRunning) return;
+        if (_candidateSetupLoadFailed)
+        {
+            LoginMessage = "Saved Candidate setup could not be read. Open Candidate setup to replace it.";
+            return;
+        }
         if (string.IsNullOrWhiteSpace(Username))
         {
             LoginMessage = "Enter your user name.";
             return;
         }
 
+        var username = Username.Trim();
+        var password = box.Password;
+        if (_savedCandidateSetup is { } saved && !MatchesCandidateSetup(saved, username, password))
+        {
+            LoginMessage = "User and password must match Candidate setup.";
+            box.Clear();
+            box.Focus();
+            return;
+        }
+        if (IsBuiltInDemo)
+        {
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                LoginMessage = "Enter a password.";
+                box.Focus();
+                return;
+            }
+
+            // Keep the demo roles selectable while giving arbitrary names access to both areas.
+            username = username.ToLowerInvariant() switch
+            {
+                "admissions.demo" => "admissions.demo",
+                "proctor.demo" => "proctor.demo",
+                _ => "supervisor.demo",
+            };
+            password = new DemoSeedOptions().Password;
+        }
+
         IsSigningIn = true;
         LoginMessage = "";
         try
         {
-            var result = await api.LoginAsync(Username.Trim(), box.Password, settings.WorkstationId);
+            var result = await api.LoginAsync(username, password, settings.WorkstationId);
             if (result.Areas.Count == 0)
             {
                 LoginMessage = "Your account has no access to Admissions or Delivery. Contact the test center administrator.";
@@ -167,9 +318,22 @@ public sealed partial class LoginViewModel(
                 return;
             }
             api.SetToken(result.Token);
+            AppointmentDto? appointment = null;
+            if (_savedCandidateSetup is { } candidate)
+            {
+                try
+                {
+                    appointment = await api.CreateCandidateAppointmentAsync(candidate.Appointment, candidate.Key);
+                }
+                catch (Exception ex) when (ex is ApiCallException or ServerUnavailableException)
+                {
+                    await api.LogoutAsync();
+                    throw;
+                }
+            }
             session.Start(result);
             box.Clear();
-            navigator.OpenDefaultArea();
+            navigator.OpenDefaultArea(appointment);
             ForceClose();
         }
         catch (ApiCallException ex)
@@ -188,21 +352,41 @@ public sealed partial class LoginViewModel(
         }
     }
 
-    private bool CanLogin() => !IsSigningIn;
+    private bool CanLogin() => !IsSigningIn && !IsUpdating;
 
-    [RelayCommand]
+    private static bool MatchesCandidateSetup(SavedCandidateSetup setup, string username, string password)
+    {
+        try
+        {
+            return string.Equals(username, setup.Username, StringComparison.Ordinal) &&
+                   PasswordHasher.Verify(password, setup.PasswordHash);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or OverflowException)
+        {
+            return false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExit))]
     private void Exit() => navigator.Exit();
 
+    private bool CanExit() => !IsUpdating;
+
     [RelayCommand]
-    private void LoginHelp() => dialogs.Info(Area.Dm, "Login Help",
-        "Use the user name and password issued by your test center.\n\n" +
-        "If you forgot your password or your account is locked, contact the test center administrator. " +
-        "Accounts are managed by the test center's administration process, not in this application.");
+    private void LoginHelp()
+    {
+        var help = "Use the user name and password issued by your test center.\n\n" +
+                   "If you forgot your password or your account is locked, contact the test center administrator.";
+        if (_savedCandidateSetup is not null) help = "Use the same user and password as in Candidate setup.";
+        else if (IsBuiltInDemo) help = DemoHint;
+        dialogs.Info(Area.Dm, "Login Help", help);
+    }
 
     // × on the splash behaves like Exit.
     protected override bool CanClose()
     {
         if (navigator.IsExiting) return true;
+        if (IsUpdating) return false;
         navigator.Exit();
         return true;
     }

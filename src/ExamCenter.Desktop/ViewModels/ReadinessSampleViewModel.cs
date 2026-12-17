@@ -4,11 +4,13 @@ using ExamCenter.Desktop.Services;
 
 namespace ExamCenter.Desktop.ViewModels;
 
-public sealed class ReadinessSampleViewModel(ApiClient api, DialogService dialogs, Guid attemptId) : WindowViewModel
+public sealed class ReadinessSampleViewModel(ApiClient api, DialogService dialogs, Guid attemptId, Area origin) : WindowViewModel
 {
     private readonly SemaphoreSlim _requests = new(1);
     private int _revision;
     private bool _submitted;
+
+    public string ReturnLabel => origin == Area.Am ? "Return to Admissions Manager" : "Return to Delivery Manager";
 
     public async Task<object?> HandleAsync(string action, JsonElement state)
     {
@@ -28,6 +30,7 @@ public sealed class ReadinessSampleViewModel(ApiClient api, DialogService dialog
                         state = saved is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(saved.Value),
                         remainingMilliseconds = (attempt.ExpiresAt - attempt.ServerNow).TotalMilliseconds,
                         submitted = _submitted,
+                        returnLabel = ReturnLabel,
                     };
                 case "checkpoint":
                     if (state.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("The practice state is invalid.");
@@ -52,7 +55,7 @@ public sealed class ReadinessSampleViewModel(ApiClient api, DialogService dialog
     }
 
     protected override bool CanClose() => _submitted || dialogs.Confirm(
-        Area.Dm, "Return to Delivery Manager?",
+        origin, ReturnLabel + "?",
         "You can reopen this attempt from Delivery Manager while time remains.",
         okText: "Return");
 }

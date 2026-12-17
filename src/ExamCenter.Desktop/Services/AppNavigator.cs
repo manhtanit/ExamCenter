@@ -3,6 +3,7 @@ using ExamCenter.Contracts;
 using ExamCenter.Desktop.ViewModels;
 using ExamCenter.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Web.WebView2.Core;
 
 namespace ExamCenter.Desktop.Services;
 
@@ -36,20 +37,26 @@ public sealed class AppNavigator
     }
 
     /// <summary>After sign-in: the only granted area, or the workstation's default area when both are granted.</summary>
-    public void OpenDefaultArea()
+    public void OpenDefaultArea(AppointmentDto? appointment = null)
     {
+        if (appointment is not null)
+        {
+            OpenArea(Areas.Admissions, appointment);
+            return;
+        }
         var areas = _session.Current!.Areas;
         var area = areas.Count == 1 ? areas[0] : areas.Contains(_settings.DefaultArea) ? _settings.DefaultArea : areas[0];
         OpenArea(area);
     }
 
-    public void OpenArea(string area)
+    public void OpenArea(string area, AppointmentDto? appointment = null)
     {
         if (!_session.HasArea(area)) return;
         var previous = _areaWindow;
         if (area == Areas.Admissions)
         {
             var vm = _services.GetRequiredService<AmShellViewModel>();
+            vm.Schedule.InitialAppointment = appointment;
             _areaWindow = new AmShellWindow();
             _dialogs.Show(_areaWindow, vm);
         }
@@ -60,6 +67,29 @@ public sealed class AppNavigator
             _dialogs.Show(_areaWindow, vm);
         }
         CloseQuietly(previous);
+    }
+
+    public bool CanOpenTest(Area origin, string examCode)
+    {
+        if (examCode != ReadinessSample.FormCode) return true;
+        try
+        {
+            CoreWebView2Environment.GetAvailableBrowserVersionString();
+            return true;
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            _dialogs.Info(origin, "Start Test", "Install Microsoft Edge WebView2 Runtime before starting the Readiness sample.", DialogIcon.Warning);
+            return false;
+        }
+    }
+
+    public void OpenTest(StartResponse started, Area origin)
+    {
+        if (started.ExamFormCode == ReadinessSample.FormCode && started.ExamFormVersion == ReadinessSample.FormVersion)
+            _dialogs.ShowModal(new ReadinessSampleWindow(), new ReadinessSampleViewModel(_api, _dialogs, started.AttemptId, origin));
+        else
+            _dialogs.ShowModal(new TestWindow(), new TestViewModel(_api, _dialogs, started.AttemptId));
     }
 
     public async Task SignOutAsync()
