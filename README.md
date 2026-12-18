@@ -6,7 +6,7 @@ App Windows cho điểm thi, theo spec [docs/spec/exam-center-desktop-spec.md](d
 - Hai khu vực trong cùng một app, chung phiên đăng nhập:
   - **Admissions Manager (AM)**: tiếp nhận thí sinh.
   - **Delivery Manager (DM)**: điều phối phòng thi.
-- **Màn làm bài demo** toàn màn hình: Readiness Sample Test B1, 10 màn bài tập trong ba phần, kèm 9 ảnh và 4 tệp MP3.
+- **Màn làm bài demo** toàn màn hình: Readiness Sample Test B1, 120 phút và 18 màn bài tập trong ba phần, kèm 9 ảnh và 4 tệp MP3.
 
 Giao diện app bằng tiếng Anh, đúng như spec.
 
@@ -36,11 +36,11 @@ Muốn phát hành thật cần chứng chỉ ký số, ví dụ Azure Trusted S
 
 ### Cập nhật tại chỗ
 
-Từ v0.2.4, mở bánh răng trên màn Login rồi chọn **Check for Updates…**. Khi có bản mới, chọn **Update and restart**. Velopack thay thư mục chương trình `current` và giữ dữ liệu nằm bên ngoài thư mục đó, gồm Candidate setup, file Excel đã nhập và logo tùy chỉnh.
+Mở bánh răng trên màn Login rồi chọn **Check for Updates…**. DM kiểm tra bản phát hành ổn định trên [GitHub Releases](https://github.com/manhtanit/ExamCenter/releases). Khi có bản mới, chọn **Update and restart**. Velopack thay thư mục chương trình `current` và giữ dữ liệu nằm bên ngoài thư mục đó, gồm Candidate setup, file Excel đã nhập và logo tùy chỉnh.
 
-- Để các máy dùng cùng nguồn, đặt biến môi trường `EXAMCENTER_UPDATE_SOURCE` thành đường dẫn đầy đủ tới thư mục cập nhật hoặc địa chỉ HTTPS của nguồn tin cậy. Nếu chưa đặt biến này, app sẽ mở hộp thoại chọn thư mục.
-- Đưa `releases.win.json` và các gói `.nupkg` mà file này liệt kê vào cùng nguồn. Các tệp được tạo trong `artifacts/installer` khi chạy `scripts/package.sh`. Repo GitHub hiện là riêng tư nên máy trạm cần một nguồn mà chúng có quyền đọc, chẳng hạn thư mục dùng chung nội bộ.
-- Bản v0.2.3 chưa có mục cập nhật. Nếu dùng Setup.exe để chuyển từ bản đó sang bản có nút cập nhật, sao lưu `%LOCALAPPDATA%\ExamCenter\data.xlsx` và thư mục `branding` ra ngoài thư mục cài trước khi chạy Setup. Setup có thể thay toàn bộ thư mục cài khi cài đè.
+- Khi phát hành bản mới, đính kèm `releases.win.json` và các gói `.nupkg` được liệt kê trong đó vào GitHub Release. Các tệp được tạo trong `artifacts/installer` khi chạy `scripts/package.sh`.
+- Quản trị viên có thể đặt `EXAMCENTER_UPDATE_SOURCE` thành đường dẫn tuyệt đối đến thư mục cập nhật hoặc địa chỉ HTTPS của nguồn Velopack nội bộ. Nếu không cấu hình, DM tự dùng GitHub Releases.
+- Nếu đang dùng một bản cũ và chạy `Setup.exe` để cài đè, sao lưu `candidate-setup.json`, `data.xlsx` và thư mục `branding` từ `%LOCALAPPDATA%\ExamCenter` trước khi chạy bộ cài. Setup có thể thay toàn bộ thư mục cài khi cài đè.
 
 ## Nhập toàn bộ dữ liệu từ file Excel (.xlsx)
 
@@ -75,7 +75,7 @@ Cần .NET 10 SDK. Script tìm `dotnet` trong `PATH` và `~/.dotnet/dotnet`.
 ./scripts/run-local.sh
 ```
 
-Mở [DM Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Bản mock giữ trạng thái thí sinh trong cùng tab. Nhập chữ vào cả hai ô Login để mở **Admissions Manager**, chọn một lịch **Prepared** và hoàn tất sáu mục **Admit**. Sau bước sáu, bấm **Admit** trong hộp thoại xác nhận để mở ngay màn làm bài của thí sinh. Đề mẫu **Readiness Sample Test B1** có 10 màn hình bài tập và 4 tệp MP3 cục bộ. Trang đầu có lối vào trực tiếp từng màn và công cụ **Webcam Check** riêng.
+Mở [DM Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Bản mock giữ trạng thái thí sinh trong cùng tab. Nhập chữ vào cả hai ô Login để mở **Admissions Manager**, chọn một lịch **Prepared** và hoàn tất sáu mục **Admit**. Sau bước sáu, bấm **Admit** trong hộp thoại xác nhận để mở ngay màn làm bài của thí sinh. Đề mẫu B1 có 120 phút, 18 màn bài tập và 4 tệp MP3 cục bộ. Phần Đọc có 10 màn, mỗi màn có một đoạn và một câu hỏi. Trang đầu có lối vào trực tiếp từng màn và công cụ **Webcam Check** riêng.
 
 Script chạy API Exam Center thật trên `127.0.0.1`, khởi tạo dữ liệu demo trong SQLite và lưu trạng thái ở `${XDG_STATE_HOME:-$HOME/.local/state}/exam-center`. Nếu bản xem trước đang chạy, script in địa chỉ để mở lại. Nếu cổng thuộc ứng dụng khác, dùng `EXAMCENTER_PORT=5075 ./scripts/run-local.sh`. Dùng `EXAMCENTER_STATE_DIR` cùng một cổng riêng để chạy demo với dữ liệu riêng. Nhấn `Ctrl+C` trong terminal đang chạy server để dừng.
 

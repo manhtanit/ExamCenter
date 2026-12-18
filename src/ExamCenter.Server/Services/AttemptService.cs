@@ -36,11 +36,17 @@ public sealed class AttemptService(ExamCenterDb db, StaffContext staff, TimeProv
             if (!content.Sections.SelectMany(s => s.Questions).Any(q => q.Id == questionId)) throw ApiException.NotFound("Question");
         }
         if (req.Value.Length > (isCheckpoint ? 150_000 : 20_000)) throw ApiException.Validation("The answer is too long.");
-        var screenIndex = isCheckpoint ? ReadinessScreenIndex(req.Value) : -1;
+        var lastScreenIndex = attempt.ExamFormVersion switch
+        {
+            ReadinessSample.LegacyFormVersion => ReadinessSample.LegacyLastScreenIndex,
+            ReadinessSample.PreviousFormVersion => ReadinessSample.PreviousLastScreenIndex,
+            _ => ReadinessSample.LastScreenIndex,
+        };
+        var screenIndex = isCheckpoint ? ReadinessScreenIndex(req.Value, lastScreenIndex) : -1;
 
         var now = clock.GetUtcNow();
         var row = await db.Answers.FirstOrDefaultAsync(x => x.AttemptId == id && x.QuestionId == questionId);
-        if (isCheckpoint && row is not null && req.Revision > row.Revision && screenIndex < ReadinessScreenIndex(row.Value))
+        if (isCheckpoint && row is not null && req.Revision > row.Revision && screenIndex < ReadinessScreenIndex(row.Value, lastScreenIndex))
             throw new ApiException(409, ErrorCodes.VersionConflict, "The practice test has already moved past this screen. Reopen the attempt to continue.");
         if (row is null)
         {
@@ -57,7 +63,7 @@ public sealed class AttemptService(ExamCenterDb db, StaffContext staff, TimeProv
         return new SaveAnswerResponse(questionId, row.Revision, row.UpdatedAt);
     }
 
-    private static int ReadinessScreenIndex(string value)
+    private static int ReadinessScreenIndex(string value, int lastScreenIndex)
     {
         try
         {
@@ -65,7 +71,7 @@ public sealed class AttemptService(ExamCenterDb db, StaffContext staff, TimeProv
             if (state.RootElement.ValueKind == JsonValueKind.Object &&
                 state.RootElement.TryGetProperty("index", out var index) &&
                 index.ValueKind == JsonValueKind.Number && index.TryGetInt32(out var screen) &&
-                screen is >= 0 and <= ReadinessSample.LastScreenIndex &&
+                screen >= 0 && screen <= lastScreenIndex &&
                 state.RootElement.TryGetProperty("drafts", out var drafts) && drafts.ValueKind == JsonValueKind.Object &&
                 state.RootElement.TryGetProperty("entered", out var entered) && entered.ValueKind == JsonValueKind.Number &&
                 entered.TryGetInt64(out var enteredAt) && enteredAt > 0)

@@ -206,6 +206,16 @@ body.test-layout {
 
 .readiness[data-page="short_answer"] .readiness-columns { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
 .readiness[data-page="short_answer"] .readiness-stack { gap: 10px; }
+.readiness[data-page="reading_choice"] .readiness-choice + .readiness-choice { padding-top: 12px; border-top: 1px solid var(--test-line); }
+.readiness:is([data-page="reading_choice"], [data-page="reading_multiple"]) .readiness-choice label { width: 100%; }
+.readiness-choice label:has(:disabled) { color: var(--test-muted); cursor: default; }
+.readiness-choice-status { color: var(--test-muted); padding: 2px 6px; }
+@media (min-width: 761px) {
+  .readiness:is([data-page="reading_choice"], [data-page="reading_multiple"], [data-page="short_answer"]) .readiness-columns > .readiness-passage {
+    position: sticky;
+    top: 12px;
+  }
+}
 .readiness[data-page="gap_fill"] .readiness-passage { border-left: 4px solid #9c6d40; }
 .readiness[data-page="gap_fill"] .readiness-image.frame { justify-self: center; max-height: 300px; }
 .readiness[data-page="describe_a_picture"] .readiness-columns { align-items: center; }

@@ -21,11 +21,11 @@ public static class Seeder
 
     private sealed record FormFile(string Code, int Version, string Title, int DurationMinutes, List<ExamSectionDto> Sections);
 
-    /// <summary>Loads every Content/*/form.json into ExamForms (insert only; a new version needs a new number).</summary>
+    /// <summary>Loads the form manifests in Content into ExamForms. Versioned manifests share their directory's media.</summary>
     public static async Task SeedExamFormsAsync(ExamCenterDb db, ServerOptions options)
     {
         if (!Directory.Exists(options.ContentRoot)) return;
-        foreach (var file in Directory.EnumerateFiles(options.ContentRoot, "form.json", SearchOption.AllDirectories))
+        foreach (var file in Directory.EnumerateFiles(options.ContentRoot, "form*.json", SearchOption.AllDirectories))
         {
             var form = JsonSerializer.Deserialize<FormFile>(await File.ReadAllTextAsync(file), ApiJson.Options)!;
             if (await db.ExamForms.AnyAsync(f => f.Code == form.Code && f.Version == form.Version)) continue;

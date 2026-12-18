@@ -86,7 +86,8 @@ public sealed class AppNavigator
 
     public void OpenTest(StartResponse started, Area origin)
     {
-        if (started.ExamFormCode == ReadinessSample.FormCode && started.ExamFormVersion == ReadinessSample.FormVersion)
+        if (started.ExamFormCode == ReadinessSample.FormCode &&
+            started.ExamFormVersion is >= ReadinessSample.LegacyFormVersion and <= ReadinessSample.FormVersion)
             _dialogs.ShowModal(new ReadinessSampleWindow(), new ReadinessSampleViewModel(_api, _dialogs, started.AttemptId, origin));
         else
             _dialogs.ShowModal(new TestWindow(), new TestViewModel(_api, _dialogs, started.AttemptId));

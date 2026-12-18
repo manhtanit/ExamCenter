@@ -8,6 +8,7 @@ public enum AppointmentStatus
     Present,
     Started,
     Submitted,
+    Archived,
 }
 
 public static class AppointmentStatusText
@@ -139,11 +140,15 @@ public sealed record CaseDto(Guid CaseId, Guid AppointmentId, string Reason, Dat
 public static class ReadinessSample
 {
     public const string FormCode = "B1-READINESS-SAMPLE";
-    public const int FormVersion = 1;
+    public const int LegacyFormVersion = 1;
+    public const int PreviousFormVersion = 2;
+    public const int FormVersion = 3;
     public const string Title = "Readiness Sample Test B1";
-    public const int DurationMinutes = 70;
+    public const int DurationMinutes = 120;
     public const string CheckpointId = "readiness-checkpoint";
-    public const int LastScreenIndex = 17;
+    public const int LegacyLastScreenIndex = 17;
+    public const int PreviousLastScreenIndex = 19;
+    public const int LastScreenIndex = 25;
 }
 
 public sealed record ExamContentDto(string Title, int DurationMinutes, IReadOnlyList<ExamSectionDto> Sections);
@@ -159,7 +164,7 @@ public sealed record ExamSectionDto(
     string? Passage,
     IReadOnlyList<ExamQuestionDto> Questions);
 
-/// <summary>Kinds: "choice" (radio), "short" (one line), "text" (multi-line), "essay" (multi-line + word count), "topic" (choose a topic).</summary>
+/// <summary>Kinds include "choice" (radio), "multi_choice" (checkboxes), "short" (one line), "text", "essay", and "topic".</summary>
 public sealed record ExamQuestionDto(
     string Id,
     string Kind,
@@ -167,7 +172,8 @@ public sealed record ExamQuestionDto(
     IReadOnlyList<string>? Options,
     string? WordTarget,
     int? MinWords,
-    int? MaxWords);
+    int? MaxWords,
+    int? SelectionCount = null);
 
 public sealed record AttemptAnswerDto(string QuestionId, string Value, int Revision);
 

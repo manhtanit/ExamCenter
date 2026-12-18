@@ -189,8 +189,7 @@ public sealed partial class DmViewModel : WindowViewModel
         StartResponse started;
         try
         {
-            // The key is fixed per appointment so a resend after a lost response opens the same attempt.
-            started = await _api.StartAsync(row.Id, row.Appointment.Version, workstation, $"start-{row.Id}");
+            started = await _api.StartAsync(row.Id, row.Appointment.Version, workstation, $"start-{row.Id}-{row.Appointment.Version}");
         }
         catch (Exception ex) when (ex is ApiCallException or ServerUnavailableException)
         {

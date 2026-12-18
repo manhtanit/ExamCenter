@@ -286,6 +286,51 @@ public sealed class AppointmentService(
             return Move(a, AppointmentStatus.Scheduled, "REVOKE_ADMISSION", details);
         });
 
+    public Task<IResult> ResetAdmissionAsync(Guid id, VersionedRequest req, string? idempotencyKey) =>
+        Transition(id, "reset-admission", idempotencyKey, async a =>
+        {
+            Require(Permissions.AdmissionsRevoke, a.RoomId);
+            if (a.Version != req.ExpectedVersion) throw ApiException.Conflict(await DtoAsync(a));
+            if (a.Status is not (AppointmentStatus.Admitted or AppointmentStatus.Present or AppointmentStatus.Started or AppointmentStatus.Submitted))
+                throw ApiException.InvalidState("Reset is available after admission.", await DtoAsync(a));
+
+            var attempt = await db.Attempts.SingleOrDefaultAsync(t => t.AppointmentId == a.Id);
+            var archivedId = attempt is null ? (Guid?)null : ArchiveAttempt(a, attempt);
+            var details = JsonSerializer.Serialize(new
+            {
+                archivedAppointment = archivedId, attempt = attempt?.Id, photo = a.PhotoEvidenceId,
+                signature = a.SignatureEvidenceId, steps = a.VerifiedSteps,
+            });
+            a.PhotoEvidenceId = null;
+            a.SignatureEvidenceId = null;
+            a.WorkstationId = null;
+            a.VerifiedSteps = "";
+            return Move(a, AppointmentStatus.Scheduled, "RESET_ADMISSION", details);
+        });
+
+    private Guid ArchiveAttempt(Appointment original, ExamAttempt attempt)
+    {
+        var archive = new Appointment
+        {
+            Id = Guid.NewGuid(), SiteCode = original.SiteCode, RoomId = original.RoomId, CandidateId = original.CandidateId,
+            Ccid = original.Ccid, RegId = original.RegId, Client = original.Client, ExamCode = original.ExamCode,
+            ExamTitle = original.ExamTitle, ExamFormCode = original.ExamFormCode, LengthMinutes = original.LengthMinutes,
+            Language = original.Language, StartsAt = original.StartsAt, RequiresWorkstation = original.RequiresWorkstation,
+            WorkstationId = original.WorkstationId, PhotoEvidenceId = original.PhotoEvidenceId,
+            SignatureEvidenceId = original.SignatureEvidenceId, VerifiedSteps = original.VerifiedSteps,
+            Deliverable = false, Status = AppointmentStatus.Archived,
+        };
+        db.Appointments.Add(archive);
+        attempt.AppointmentId = archive.Id;
+        if (!attempt.IsSubmitted)
+        {
+            attempt.IsSubmitted = true;
+            var now = clock.GetUtcNow();
+            attempt.SubmittedAt = now < attempt.ExpiresAt ? now : attempt.ExpiresAt;
+        }
+        return archive.Id;
+    }
+
     public Task<IResult> MarkPresentAsync(Guid id, VersionedRequest req, string? idempotencyKey) =>
         Transition(id, "mark-present", idempotencyKey, async a =>
         {
@@ -302,6 +347,8 @@ public sealed class AppointmentService(
         {
             var a = await LoadReadableAsync(id);
             Require(Permissions.DeliveryStart, a.RoomId);
+            if (a.Status == AppointmentStatus.Archived)
+                throw ApiException.InvalidState("This attempt was archived by an admission reset.", await DtoAsync(a));
             return Results.Ok(new StartResponse(existing.Id, existing.ExamFormCode, existing.ExamFormVersion, existing.ExpiresAt, await DtoAsync(a)));
         }
 
@@ -346,6 +393,8 @@ public sealed class AppointmentService(
     {
         db.Attempts.Add(attempt);
         a.WorkstationId = attempt.WorkstationId;
+        if (attempt.ExamFormCode == ReadinessSample.FormCode)
+            a.LengthMinutes = (int)(attempt.ExpiresAt - attempt.StartedAt).TotalMinutes;
         Move(a, AppointmentStatus.Started, "START",
             JsonSerializer.Serialize(new { attempt = attempt.Id, form = attempt.ExamFormCode, version = attempt.ExamFormVersion }));
         return () => new StartResponse(attempt.Id, attempt.ExamFormCode, attempt.ExamFormVersion, attempt.ExpiresAt, ToDtoUnsafe(a));
@@ -449,7 +498,7 @@ public sealed class AppointmentService(
     {
         var rooms = ReadableRooms();
         var q = db.Appointments.AsNoTracking().Include(a => a.Candidate).Include(a => a.Room)
-            .Where(a => a.SiteCode == staff.SiteCode);
+            .Where(a => a.SiteCode == staff.SiteCode && a.Status != AppointmentStatus.Archived);
         if (rooms is not null) q = q.Where(a => rooms.Contains(a.RoomId));
         return q;
     }
@@ -471,7 +520,9 @@ public sealed class AppointmentService(
     public static AppointmentDto ToDto(Appointment a, TimeZoneInfo tz) => new(
         a.Id, a.StartsAt, SiteTime.ToLocal(a.StartsAt, tz).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
         a.Candidate!.FirstName, a.Candidate.LastName, a.Candidate.NativeFirstName, a.Candidate.NativeLastName,
-        a.Candidate.TestingId, a.Ccid, a.RegId, a.Client, a.ExamCode, a.ExamTitle, a.LengthMinutes, a.Language,
+        a.Candidate.TestingId, a.Ccid, a.RegId, a.Client, a.ExamCode, a.ExamTitle,
+        a.ExamFormCode == ReadinessSample.FormCode && a.Status < AppointmentStatus.Started ? ReadinessSample.DurationMinutes : a.LengthMinutes,
+        a.Language,
         a.Deliverable, a.Status, a.RoomId, a.Room!.Name, a.WorkstationId, a.PhotoEvidenceId, a.Version);
 
     private static DateTime ParseDate(string s) =>

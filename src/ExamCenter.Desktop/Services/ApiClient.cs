@@ -96,6 +96,9 @@ public sealed class ApiClient
     public Task<AppointmentDto> RevokeAsync(Guid id, int version, string key) =>
         SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/revoke-admission", new VersionedRequest(version), idempotencyKey: key);
 
+    public Task<AppointmentDto> ResetAdmissionAsync(Guid id, int version, string key) =>
+        SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/reset-admission", new VersionedRequest(version), idempotencyKey: key);
+
     public Task<AppointmentDto> MarkPresentAsync(Guid id, int version, string key) =>
         SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/mark-present", new VersionedRequest(version), idempotencyKey: key);
 

@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using ExamCenter.Contracts;
+using ExamCenter.Server.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ExamCenter.Server.Tests;
 
@@ -244,6 +247,65 @@ public sealed class TransitionTests
     }
 
     [Fact]
+    public async Task Reset_is_available_after_admission_and_returns_the_same_appointment_to_prepared()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (am, _) = await app.LoginAsync("admissions.demo");
+        var appointment = await am.FindAsync("Jordan");
+        var route = $"/api/v1/appointments/{appointment.Id}/reset-admission";
+        Assert.Equal(HttpStatusCode.Conflict, (await am.PostJsonAsync(route, new VersionedRequest(appointment.Version))).StatusCode);
+
+        var admitted = await am.AdmitAsync(appointment);
+        var reset = await (await am.PostJsonAsync(route, new VersionedRequest(admitted.Version), "reset-jordan")).ReadAsync<AppointmentDto>();
+        var replay = await (await am.PostJsonAsync(route, new VersionedRequest(admitted.Version), "reset-jordan")).ReadAsync<AppointmentDto>();
+        Assert.Equal(reset, replay);
+        Assert.Equal(appointment.Id, reset.Id);
+        Assert.Equal(AppointmentStatus.Scheduled, reset.Status);
+        Assert.Null(reset.PhotoEvidenceId);
+        var admittedAgain = await am.AdmitAsync(reset);
+        Assert.Equal(AppointmentStatus.Admitted, admittedAgain.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reset_keeps_prior_answers_and_allows_a_fresh_test_attempt(bool submitted)
+    {
+        await using var app = await TestApp.StartAsync();
+        var (supervisor, _) = await app.LoginAsync("supervisor.demo", "WS-02");
+        var candidate = await supervisor.FindAsync("Jordan");
+        var endpoint = $"/api/v1/appointments/{candidate.Id}";
+        var checks = new[] { 1, 2, 3, 4, 5, 6 };
+        var first = await (await supervisor.PostJsonAsync(endpoint + "/admit-and-start",
+            new AdmitChecklistRequest(candidate.Version, checks))).ReadAsync<StartResponse>();
+        var testUrl = $"/api/v1/test-attempts/{first.AttemptId}";
+        const string question = "b1-exercise-1-answer-1";
+        await (await supervisor.PutAsJsonAsync(testUrl + "/answers/" + question,
+            new SaveAnswerRequest("1973", 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        if (submitted) await (await supervisor.PostAsync(testUrl + "/submit", null)).ReadAsync<SubmitResponse>();
+
+        var current = await supervisor.FindAsync("Jordan");
+        var reset = await (await supervisor.PostJsonAsync(endpoint + "/reset-admission", new VersionedRequest(current.Version)))
+            .ReadAsync<AppointmentDto>();
+        Assert.Equal(candidate.Id, reset.Id);
+        Assert.Equal(AppointmentStatus.Scheduled, reset.Status);
+        Assert.Null(reset.WorkstationId);
+        var second = await (await supervisor.PostJsonAsync(endpoint + "/admit-and-start",
+            new AdmitChecklistRequest(reset.Version, checks))).ReadAsync<StartResponse>();
+        Assert.NotEqual(first.AttemptId, second.AttemptId);
+
+        var prior = await (await supervisor.GetAsync(testUrl)).ReadAsync<AttemptDto>();
+        var fresh = await (await supervisor.GetAsync($"/api/v1/test-attempts/{second.AttemptId}")).ReadAsync<AttemptDto>();
+        Assert.Equal("SUBMITTED", prior.Status);
+        Assert.Equal("1973", Assert.Single(prior.Answers).Value);
+        Assert.Empty(fresh.Answers);
+        Assert.Equal(HttpStatusCode.Conflict, (await supervisor.PutAsJsonAsync(testUrl + "/answers/" + question,
+            new SaveAnswerRequest("1974", 2), ApiJson.Options)).StatusCode);
+        var appointments = await (await supervisor.GetAsync("/api/v1/appointments")).ReadAsync<PagedResult<AppointmentDto>>();
+        Assert.Equal(candidate.Id, Assert.Single(appointments.Items, a => a.RegId == candidate.RegId).Id);
+    }
+
+    [Fact]
     public async Task Admit_requires_all_steps_and_evidence()
     {
         await using var app = await TestApp.StartAsync();
@@ -362,7 +424,20 @@ public sealed class AttemptTests
 
         var attempt = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
         Assert.Equal(ReadinessSample.Title, attempt.Content.Title);
-        Assert.Equal(10, attempt.Content.Sections.Count);
+        Assert.Equal(120, attempt.Content.DurationMinutes);
+        Assert.Equal(120, start.Appointment.LengthMinutes);
+        Assert.Equal(18, attempt.Content.Sections.Count);
+        var reading = attempt.Content.Sections.Where(section => section.Skill == "Reading").ToArray();
+        Assert.Equal(10, reading.Length);
+        Assert.All(reading, section =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(section.Passage));
+            Assert.False(string.IsNullOrWhiteSpace(Assert.Single(section.Questions).Prompt));
+        });
+        var kinds = reading.Select(section => Assert.Single(section.Questions)).ToArray();
+        Assert.Equal(Enumerable.Repeat("choice", 4).Concat(Enumerable.Repeat("multi_choice", 3)).Concat(Enumerable.Repeat("short", 3)),
+            kinds.Select(question => question.Kind));
+        Assert.All(kinds.Skip(4).Take(3), question => Assert.Equal(2, question.SelectionCount));
         Assert.Equal("OPEN", attempt.Status);
 
         await (await dm.PutAsJsonAsync($"{url}/answers/{FirstAnswer}", new SaveAnswerRequest("1", 2), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
@@ -385,6 +460,34 @@ public sealed class AttemptTests
         Assert.Equal(HttpStatusCode.OK, picture.StatusCode);
         Assert.Equal("image/png", picture.Content.Headers.ContentType?.MediaType);
         Assert.Equal(HttpStatusCode.NotFound, (await dm.GetAsync($"{url}/assets/..%2Fform.json")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(1, 70, 10, 18)]
+    [InlineData(2, 120, 12, 20)]
+    public async Task Legacy_readiness_attempt_keeps_its_time_limit_and_screen_count(int formVersion, int minutes, int sections, int invalidIndex)
+    {
+        await using var app = await TestApp.StartAsync();
+        using (var scope = app.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ExamCenterDb>();
+            var newer = await db.ExamForms.Where(form =>
+                form.Code == ReadinessSample.FormCode && form.Version > formVersion).ToListAsync();
+            foreach (var form in newer) form.IsReady = false;
+            await db.SaveChangesAsync();
+        }
+
+        var (dm, start) = await StartGreenAsync(app);
+        var url = $"/api/v1/test-attempts/{start.AttemptId}";
+        var attempt = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
+        Assert.Equal(formVersion, attempt.ExamFormVersion);
+        Assert.Equal(minutes, attempt.Content.DurationMinutes);
+        Assert.Equal(app.Clock.Now.AddMinutes(minutes), start.ExpiresAt);
+        Assert.Equal(sections, attempt.Content.Sections.Count);
+        var checkpointUrl = $"{url}/answers/{ReadinessSample.CheckpointId}";
+        var beyondLegacyEnd = $$$"""{"index":{{{invalidIndex}}},"entered":1763611200000,"drafts":{}}""";
+        Assert.Equal(HttpStatusCode.UnprocessableEntity,
+            (await dm.PutAsJsonAsync(checkpointUrl, new SaveAnswerRequest(beyondLegacyEnd, 1), ApiJson.Options)).StatusCode);
     }
 
     [Fact]
@@ -439,5 +542,10 @@ public sealed class AttemptTests
         Assert.False(malformed.IsSuccessStatusCode);
         var reopened = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
         Assert.Equal(next, Assert.Single(reopened.Answers).Value);
+        const string last = """{"index":25,"entered":1763611202000,"drafts":{}}""";
+        await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(last, 3), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        const string beyondLast = """{"index":26,"entered":1763611202000,"drafts":{}}""";
+        Assert.Equal(HttpStatusCode.UnprocessableEntity,
+            (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(beyondLast, 4), ApiJson.Options)).StatusCode);
     }
 }

@@ -29,6 +29,7 @@ public sealed class ReadinessSampleViewModel(ApiClient api, DialogService dialog
                     {
                         state = saved is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(saved.Value),
                         remainingMilliseconds = (attempt.ExpiresAt - attempt.ServerNow).TotalMilliseconds,
+                        formVersion = attempt.ExamFormVersion,
                         submitted = _submitted,
                         returnLabel = ReturnLabel,
                     };

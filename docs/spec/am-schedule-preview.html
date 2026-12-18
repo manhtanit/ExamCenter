@@ -76,7 +76,7 @@ dialog{width:min(380px,calc(100% - 16px));padding:0}dialog .body{padding:12px}di
 <div class="bottomline">
 <label>Sort Columns <select id="sort-column"><option>Time-Candidate</option><option>Candidate-Time</option></select></label>
 <label><input type="radio" name="order" id="sort-ascending" checked>Ascending</label><label><input type="radio" name="order" id="sort-descending">Descending</label>
-<button class="ec-button primary grow" id="open-admission">Admit</button><button class="ec-button" id="revoke">Revoke Admission</button><button class="ec-button" id="refresh">Refresh Schedule</button><button class="ec-button" id="print">Print</button>
+<button class="ec-button primary grow" id="open-admission">Admit</button><button class="ec-button" id="reset-admission" disabled>Reset</button><button class="ec-button" id="revoke">Revoke Admission</button><button class="ec-button" id="refresh">Refresh Schedule</button><button class="ec-button" id="print">Print</button>
 </div>
 </section>
 <section class="content" id="monitor" hidden>
@@ -87,10 +87,11 @@ dialog{width:min(380px,calc(100% - 16px));padding:0}dialog .body{padding:12px}di
 </div>
 </main>
 <dialog id="revoke-dialog" aria-labelledby="revoke-title"><header class="caption" id="revoke-title">Confirm Revoke Admission</header><div class="body"><p id="revoke-copy"></p><p>The appointment will return to Prepared and leave the Delivery Manager waiting list.</p><div class="dialog-actions"><button class="ec-button" data-close="revoke-dialog">Cancel</button><button class="ec-button primary" id="confirm-revoke">Revoke Admission</button></div></div></dialog>
+<dialog id="reset-dialog" aria-labelledby="reset-title"><header class="caption" id="reset-title">Reset admission</header><div class="body"><p id="reset-copy"></p><p>The appointment will return to Prepared. The next admission will open a new attempt.</p><div class="dialog-actions"><button class="ec-button" data-close="reset-dialog" autofocus>Cancel</button><button class="ec-button primary" id="confirm-reset">Reset</button></div></div></dialog>
 <dialog id="admitted-dialog" aria-labelledby="admitted-title"><header class="caption"><span id="admitted-title">Admitted</span><div class="title-actions"><button class="window-action" type="button" data-close="admitted-dialog" aria-label="Close Admitted">×</button></div></header><div class="body"><p><span class="info-mark" aria-hidden="true">i</span> The candidate is admitted.</p><div class="dialog-actions"><button class="ec-button primary" data-close="admitted-dialog">OK</button></div></div></dialog>
 <dialog id="help-dialog" aria-labelledby="help-title"><header class="caption" id="help-title">Schedule Help</header><div class="body"><p>Select a calendar cell, then choose an appointment. Use Exam Monitor to view delivery states.</p><div class="dialog-actions"><button class="ec-button" data-close="help-dialog">OK</button></div></div></dialog>
 <dialog id="am-info-dialog" aria-labelledby="am-info-title"><header class="caption" id="am-info-title">Exit Admissions Manager</header><div class="body"><p>Return to the DM login preview?</p><div class="dialog-actions"><button class="ec-button" type="button" data-close="am-info-dialog">Cancel</button><button class="ec-button primary" type="button" id="confirm-exit-am">Exit</button></div></div></dialog>
-<script src="mock-flow.js?v=bookings"></script>
+<script src="mock-flow.js?v=reset"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -155,7 +156,7 @@ function rowFor(item){
   const first=items.find(candidate=>candidate.date===selectedDate&&candidate.hour===hour);
   const classes=[item.id===chosen?'selected':'',item.deliverable?'':'unavailable',item===first?'ready':''].filter(Boolean).join(' ');
   const row=el('tr',{tabindex:'0',class:classes,'aria-selected':String(item.id===chosen)});
-  row.append(...[item.time,item.name,'Exam Center English',item.ccid,'B1-READINESS',70].map(value=>el('td',{text:value})));
+  row.append(...[item.time,item.name,'Exam Center English',item.ccid,'B1-READINESS',examMock.durationMinutes].map(value=>el('td',{text:value})));
   row.append(append(el('td'),checkbox(item.deliverable,'Deliverable')),append(el('td'),checkbox(['Admitted','Present','Started','Submitted'].includes(item.state),'Admitted')));
   const select=()=>{chosen=item.id;render();};
   row.addEventListener('click',select);row.addEventListener('keydown',event=>{if(event.key==='Enter')select();});
@@ -173,6 +174,7 @@ function render(){
   const detail=i?[['Status',i.state],['Exam',examMock.examTitle],['Phone',i.phone||'—'],['Room',i.roomName]]:[['Status','No appointment selected.']];
   $('selected-detail').replaceChildren(...detail.flatMap(([label,value])=>[el('dt',{text:label}),el('dd',{text:value})]));
   $('open-admission').disabled=!i||!i.deliverable||i.state!=='Prepared';
+  $('reset-admission').disabled=!examMock.canReset(i?.state);
   $('revoke').disabled=i?.state!=='Admitted';
   const monitorRoom=$('monitor-room').value;
   const monitorRows=items.filter(i=>i.date===$('monitor-date').value&&['Admitted','Present','Started','Submitted'].includes(i.state)&&(monitorRoom==='All rooms'||i.roomName===monitorRoom));
@@ -202,6 +204,17 @@ $('menu-delivery').addEventListener('click',()=>{
   location.href='dm-start-test-preview.html';
 });
 $('open-admission').addEventListener('click',()=>{if(!$('open-admission').disabled){location.href='am-capture-dialogs-preview.html?appointment='+chosen;}});
+$('reset-admission').addEventListener('click',()=>{
+  if($('reset-admission').disabled)return;
+  $('reset-copy').textContent='Reset admission for '+selected().name+'?';
+  $('reset-dialog').showModal();
+});
+$('confirm-reset').addEventListener('click',()=>{
+  const reset=examMock.resetAdmission(chosen);
+  $('reset-dialog').close();
+  render();
+  if(reset)$('open-admission').focus();
+});
 $('revoke').addEventListener('click',()=>{if($('revoke').disabled)return;$('revoke-copy').textContent='Revoke admission for '+selected().name+'?';$('revoke-dialog').showModal();});
 $('confirm-revoke').addEventListener('click',()=>{examMock.move(chosen,'Admitted','Prepared');$('revoke-dialog').close();render();});
 document.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',()=>$(btn.dataset.close).close()));

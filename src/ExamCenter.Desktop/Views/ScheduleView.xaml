@@ -205,7 +205,7 @@
         </Border>
 
         <!-- Action bar -->
-        <DockPanel Grid.Row="4" Margin="0,8,0,0" LastChildFill="False">
+        <DockPanel Grid.Row="4" Margin="0,8,0,0">
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                 <Label Content="S_ort Columns" Target="{Binding ElementName=SortBox}" Padding="0,0,6,0" VerticalAlignment="Center"/>
                 <ComboBox x:Name="SortBox" Width="130" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"/>
@@ -213,12 +213,13 @@
                 <RadioButton Content="Descending" Margin="10,0,0,0" VerticalAlignment="Center" GroupName="SortDir"
                              IsChecked="{Binding Ascending, Converter={StaticResource Not}}"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <WrapPanel HorizontalAlignment="Right">
                 <Button Content="_Admit" Command="{Binding AdmitCommand}" MinWidth="72"/>
+                <Button Content="Reset" Command="{Binding ResetAdmissionCommand}" Margin="6,0,0,0"/>
                 <Button Content="_Revoke Admission" Command="{Binding RevokeCommand}" Margin="6,0,0,0"/>
                 <Button Content="Re_fresh Schedule" Command="{Binding RefreshCommand}" Margin="6,0,0,0"/>
                 <Button Content="_Print" Command="{Binding PrintCommand}" Margin="6,0,0,0"/>
-            </StackPanel>
+            </WrapPanel>
         </DockPanel>
     </Grid>
 </UserControl>

@@ -125,13 +125,10 @@ public sealed partial class LoginViewModel(
             return;
         }
 
-        var source = settings.UpdateSource ?? dialogs.PickFolder("Choose the DM update folder");
-        if (source is null) return;
-
         IsUpdating = true;
         try
         {
-            var manager = new UpdateManager(CreateUpdateSource(source));
+            var manager = new UpdateManager(CreateUpdateSource(settings.UpdateSource));
             var update = await manager.CheckForUpdatesAsync();
             if (update is null)
             {
@@ -165,8 +162,11 @@ public sealed partial class LoginViewModel(
         }
     }
 
-    private static IUpdateSource CreateUpdateSource(string source)
+    private static IUpdateSource CreateUpdateSource(string? source)
     {
+        if (source is null)
+            return new GithubSource("https://github.com/manhtanit/ExamCenter", accessToken: null, prerelease: false);
+
         if (Path.IsPathFullyQualified(source)) return new SimpleFileSource(new DirectoryInfo(source));
         if (Uri.TryCreate(source, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps)
             return new SimpleWebSource(url.AbsoluteUri);

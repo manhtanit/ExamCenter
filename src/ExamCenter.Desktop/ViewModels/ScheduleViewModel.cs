@@ -85,7 +85,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(ExamText), nameof(PhoneText))]
-    [NotifyCanExecuteChangedFor(nameof(AdmitCommand), nameof(RevokeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AdmitCommand), nameof(RevokeCommand), nameof(ResetAdmissionCommand))]
     private ScheduleRow? _selectedRow;
 
     [ObservableProperty] private string _ccidQuery = "";
@@ -243,6 +243,29 @@ public sealed partial class ScheduleViewModel : ObservableObject
 
     private bool CanRevoke() => SelectedRow is { } r && r.Appointment.Status == AppointmentStatus.Admitted &&
                                 _session.Has(Permissions.AdmissionsRevoke, r.Appointment.RoomId);
+
+    [RelayCommand(CanExecute = nameof(CanResetAdmission))]
+    private async Task ResetAdmissionAsync()
+    {
+        var row = SelectedRow!;
+        if (!_dialogs.Confirm(Area.Am, "Reset admission",
+                $"Reset admission for {row.Candidate}? The appointment will return to Prepared. Any previous test attempt will be kept in the history.",
+                okText: "Reset", icon: DialogIcon.Warning))
+            return;
+        try
+        {
+            await _api.ResetAdmissionAsync(row.Id, row.Appointment.Version, $"reset-admission-{row.Id}-{row.Appointment.Version}");
+        }
+        catch (Exception ex) when (ex is ApiCallException or ServerUnavailableException)
+        {
+            _dialogs.Error(Area.Am, "Reset admission", ex);
+        }
+        await RefreshAsync();
+    }
+
+    private bool CanResetAdmission() => SelectedRow is { } row &&
+        row.Appointment.Status is AppointmentStatus.Admitted or AppointmentStatus.Present or AppointmentStatus.Started or AppointmentStatus.Submitted &&
+        _session.Has(Permissions.AdmissionsRevoke, row.Appointment.RoomId);
 
     [RelayCommand]
     private void Print()

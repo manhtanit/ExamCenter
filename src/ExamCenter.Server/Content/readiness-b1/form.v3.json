@@ -1,0 +1,328 @@
+{
+  "code": "B1-READINESS-SAMPLE",
+  "version": 3,
+  "title": "Readiness Sample Test B1",
+  "durationMinutes": 120,
+  "sections": [
+    {
+      "id": "b1-reading-v3-1",
+      "number": 1,
+      "skill": "Reading",
+      "name": "Read and choose one answer",
+      "instruction": "Read the passage. Choose one answer.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-1-answer-1",
+          "kind": "choice",
+          "prompt": "What is the article mainly about?",
+          "options": [
+            "How a library chooses tools for its staff",
+            "A free project that helps people learn to repair things",
+            "Why replacement parts can be expensive",
+            "A campaign to collect unwanted bags and lamps"
+          ]
+        }
+      ],
+      "passage": "On the first Saturday of each month, the meeting room at Greenbank Library becomes a repair café. People bring in ordinary things that have stopped working, from table lamps to torn backpacks. Volunteers bring tools and show visitors what to do. The service is free, although visitors pay for any new parts they need.\n\nThe idea began when library assistant Ella Morris noticed how often people threw away items that needed only a small repair. At first, she planned to run a service where visitors could leave their belongings and collect them later. The volunteers suggested something different. They wanted people to stay and take part so they could do simple repairs at home next time. As Ella says, the aim is to give people confidence as well as to fix things.\n\nThe first session was so popular that some people waited more than an hour. The library now gives out 30-minute appointments. The last appointment starts at 12.30 p.m. You can reserve a place online or ask at the library desk. If you turn up without an appointment, the team will help you only if somebody cancels.\n\nNot everything can be repaired in one visit. If a part is missing or a job is unsafe, a volunteer will explain the problem and suggest what to do next. Visitors are asked to bring just one item so the team has time to help as many people as possible."
+    },
+    {
+      "id": "b1-reading-v3-2",
+      "number": 2,
+      "skill": "Reading",
+      "name": "Complete the gap",
+      "instruction": "Read the text. Select a word or phrase to fill the gap.",
+      "questions": [
+        {
+          "id": "b1-exercise-2-answer-1",
+          "kind": "choice",
+          "prompt": "Which phrase best completes the notice?",
+          "options": [
+            "Do not put on",
+            "Please remove",
+            "Kindly clean"
+          ]
+        }
+      ],
+      "passage": "Outdoor shoes must not be worn in the gym.\n_____ your shoes before coming inside.\nMany thanks,\nThe Management"
+    },
+    {
+      "id": "b1-reading-v3-3",
+      "number": 3,
+      "skill": "Reading",
+      "name": "Read and choose one answer",
+      "instruction": "Read the passage. Choose one answer.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-3-answer-1",
+          "kind": "choice",
+          "prompt": "Why did the group change the time of its meetings?",
+          "options": [
+            "Many volunteers could not come on Tuesday evenings.",
+            "The council closed the community centre on Tuesdays.",
+            "Plants needed to be watered earlier in the week.",
+            "People could only collect vegetables on Sundays."
+          ]
+        }
+      ],
+      "passage": "For several years, the land behind Willow Street Community Centre was used as a car park. Last spring, a group of neighbours asked the council if they could grow vegetables there. The council agreed, on condition that anyone in the neighbourhood could join.\n\nAt first, volunteers met on Tuesday evenings, but many people who worked late could not attend. The group now meets on Sunday mornings. Volunteers usually spend the first half hour watering plants, then work on a different job each week. They can take home some of what they grow and leave the rest in the community centre for anyone who needs it."
+    },
+    {
+      "id": "b1-reading-v3-4",
+      "number": 4,
+      "skill": "Reading",
+      "name": "Read and choose one answer",
+      "instruction": "Read the passage. Choose one answer.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-4-answer-1",
+          "kind": "choice",
+          "prompt": "What does Rob ask Nina to do?",
+          "options": [
+            "Buy tickets for the replacement bus.",
+            "Meet him at the station entrance at 8:20.",
+            "Download a map of the walk from Ashwick.",
+            "Go straight to Moorbridge Market."
+          ]
+        }
+      ],
+      "passage": "Hi Nina,\n\nThe 8:20 train to Moorbridge has been cancelled because of work on the line. I checked at the station and there is a replacement bus, but it does not leave until 9:10. We would arrive too late for the start of the market.\n\nThere is another way. The 8:35 train to Ashwick is still running, and from there it is a fifteen-minute walk to Moorbridge Market. I have never done the walk before, but I have downloaded a map. Can you meet me by the station entrance at 8:20? I will buy both tickets before you arrive.\n\nRob"
+    },
+    {
+      "id": "b1-reading-v3-5",
+      "number": 5,
+      "skill": "Reading",
+      "name": "Read and choose two answers",
+      "instruction": "Read the passage. Choose TWO answers.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-5-answer-1",
+          "kind": "multi_choice",
+          "prompt": "Which TWO things does the notice ask volunteers to do?",
+          "options": [
+            "Arrive before the museum opens.",
+            "Read a local history book before the first shift.",
+            "Wear comfortable shoes.",
+            "Bring tea or coffee for visitors.",
+            "Organise a tour of the exhibits."
+          ],
+          "selectionCount": 2
+        }
+      ],
+      "passage": "The town museum is looking for volunteers to welcome visitors on Saturday mornings. You do not need to know about local history. An experienced volunteer will show you how to answer common questions and where to find information about the exhibits.\n\nVolunteers start at 9 a.m., half an hour before the museum opens. Wear comfortable shoes because you will spend most of the morning standing. You can bring lunch, but tea and coffee are provided. If you cannot attend a shift, tell the volunteer coordinator by Friday afternoon so that someone else can take your place."
+    },
+    {
+      "id": "b1-reading-v3-6",
+      "number": 6,
+      "skill": "Reading",
+      "name": "Read and choose two answers",
+      "instruction": "Read the passage. Choose TWO answers.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-6-answer-1",
+          "kind": "multi_choice",
+          "prompt": "Which TWO things will stay the same next month?",
+          "options": [
+            "The day of the week.",
+            "The usual classroom.",
+            "The person teaching the course.",
+            "The time the class begins.",
+            "The finish time of the first class in Room 6."
+          ],
+          "selectionCount": 2
+        }
+      ],
+      "passage": "The evening photography course will move from Tuesday to Thursday next month. Classes will still start at 6:30 p.m. and the same teacher will lead them. The new classroom is upstairs in Room 6 because Room 2 is being painted.\n\nPlease bring the camera you normally use. Your phone is fine if that is what you take photographs with. The first class in Room 6 will end fifteen minutes early so everyone has time to look around the new building before it closes. After that, lessons will finish at the usual time."
+    },
+    {
+      "id": "b1-reading-v3-7",
+      "number": 7,
+      "skill": "Reading",
+      "name": "Read and choose two answers",
+      "instruction": "Read the passage. Choose TWO answers.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-7-answer-1",
+          "kind": "multi_choice",
+          "prompt": "Which TWO things should an adult swimmer bring to use the pool and a locker?",
+          "options": [
+            "A towel.",
+            "A printed confirmation even if the email is on their phone.",
+            "A one-pound coin.",
+            "A new pair of outdoor shoes.",
+            "A separate padlock."
+          ],
+          "selectionCount": 2
+        }
+      ],
+      "passage": "You can book a swimming session online up to a week in advance. At reception, show the confirmation email on your phone or bring a printed copy. There is no need to print it if you can display it on your phone.\n\nLeave outdoor shoes in the racks by the changing rooms. We have lockers for bags and clothes; each locker takes a one-pound coin, which you get back afterwards. Towels are not available to hire, so bring your own. If you are coming with a child under eight, an adult must stay with the child in the water."
+    },
+    {
+      "id": "b1-reading-v3-8",
+      "number": 8,
+      "skill": "Reading",
+      "name": "Read and write your answer",
+      "instruction": "Read the passage. Answer using no more than three words from the text.",
+      "questions": [
+        {
+          "id": "b1-exercise-1-answer-1",
+          "kind": "short",
+          "prompt": "When did the Sydney Opera House open?"
+        }
+      ],
+      "passage": "The Opera House in Sydney, Australia was designed by Jørn Utzon, an architect from Denmark . After a long building process starting with his competition-winning design in 1957, the building was opened to the public in 1973. The Opera House sits at the tip of the Sydney central business district surrounded on the other three sides by the harbour. It is among the busiest performing arts centres in the world, hosting over 1,500 performances each year attended by over a million people. It is also one of the most popular tourist attractions in Australia, with more than seven million people visiting each year, 300,000 of whom take a guided tour."
+    },
+    {
+      "id": "b1-reading-v3-9",
+      "number": 9,
+      "skill": "Reading",
+      "name": "Read and write your answer",
+      "instruction": "Read the passage. Answer using no more than three words from the text.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-9-answer-1",
+          "kind": "short",
+          "prompt": "Where do you hand back the key?"
+        }
+      ],
+      "passage": "Visitors to Riverside can borrow a town bike from the station travel desk. The scheme is open from April to October. You can reserve a bike online up to two days before your journey. If you arrive without a reservation, ask at the travel desk. Staff can lend you a bike if one is available.\n\nWhen you collect your bike, show your library card. Staff will give you a helmet, a lock and a map. Before you leave, test the brakes and switch on the rear light. If anything does not work, tell a member of staff straight away so they can give you a different bike.\n\nReturn the bike by 6 p.m. and park it in the covered rack behind the station. After locking the bike, hand the key back at the travel desk. Do not leave the key in the lock. If you think you will be late, ring the number on the map. There is no charge to borrow a bike for the day, but late returns cost £5."
+    },
+    {
+      "id": "b1-reading-v3-10",
+      "number": 10,
+      "skill": "Reading",
+      "name": "Read and write your answer",
+      "instruction": "Read the passage. Answer using no more than three words from the text.",
+      "questions": [
+        {
+          "id": "b1-reading-v3-10-answer-1",
+          "kind": "short",
+          "prompt": "What should first-time visitors bring?"
+        }
+      ],
+      "passage": "The library book club meets on the last Friday of every month. This month the group is trying something different. Instead of talking about a novel, members will share a short text they enjoy reading aloud.\n\nIf this is your first visit, please bring a short poem. You can read it to the group or ask someone else to read it for you. The club meets in the small room next to the library café. It starts at seven, but the room is open from half past six for anyone who wants to arrive early."
+    },
+    {
+      "id": "b1-exercise-3",
+      "number": 11,
+      "skill": "Listening and Speaking",
+      "name": "Read aloud",
+      "instruction": "You have 25 seconds to prepare. After the beep, read the text aloud in a clear voice.",
+      "questions": [
+        {
+          "id": "b1-exercise-3-answer-1",
+          "kind": "recording",
+          "prompt": "You have 25 seconds to prepare. After the beep, read the text aloud in a clear voice."
+        }
+      ],
+      "passage": "The Museum of the Moving Image is popular with young and old. The museum's guides are actors dressed as cowboys and film stars. Visitors can learn about how movies are made and there is a special exhibition for very young children."
+    },
+    {
+      "id": "b1-exercise-4",
+      "number": 12,
+      "skill": "Listening and Speaking",
+      "name": "Describe the picture",
+      "instruction": "Look at the picture. You have 25 seconds to prepare. After the beep, speak into the microphone and describe the picture. You have 40 seconds to give your response.",
+      "questions": [
+        {
+          "id": "b1-exercise-4-answer-1",
+          "kind": "recording",
+          "prompt": "Look at the picture. You have 25 seconds to prepare. After the beep, speak into the microphone and describe the picture. You have 40 seconds to give your response."
+        }
+      ]
+    },
+    {
+      "id": "b1-exercise-5",
+      "number": 13,
+      "skill": "Listening and Speaking",
+      "name": "Repeat the sentence",
+      "instruction": "Listen to the recording. Repeat the sentence exactly as you hear it. You will hear the sentence only once.",
+      "questions": [
+        {
+          "id": "b1-exercise-5-answer-1",
+          "kind": "recording",
+          "prompt": "Listen to the recording. Repeat the sentence exactly as you hear it. You will hear the sentence only once."
+        }
+      ],
+      "audio": "39243-135185_86_b1_new.mp3",
+      "audioPlayLimit": 1
+    },
+    {
+      "id": "b1-exercise-6",
+      "number": 14,
+      "skill": "Listening and Speaking",
+      "name": "Listen and respond",
+      "instruction": "Listen to the conversation. Give a short, simple answer to the question.",
+      "questions": [
+        {
+          "id": "b1-exercise-6-answer-1",
+          "kind": "recording",
+          "prompt": "Listen to the conversation. Give a short, simple answer to the question."
+        }
+      ],
+      "audio": "39244-138105_91_b1_new.mp3"
+    },
+    {
+      "id": "b1-exercise-7",
+      "number": 15,
+      "skill": "Listening and Speaking",
+      "name": "Select the different words",
+      "instruction": "Listen to the recording. Click on the words in the text that are different from what you hear.",
+      "questions": [
+        {
+          "id": "b1-exercise-7-answer-1",
+          "kind": "word_selection",
+          "prompt": "Listen to the recording. Click on the words in the text that are different from what you hear."
+        }
+      ],
+      "passage": "For some young people, sport is one of the greatest things about going to school. They enjoy being part of a team and the whole school feels pleased when their team wins a match. Others don't have time for all the extra practice after school and do not want to give up their evenings to play sport. However, they should still try to get some exercise at lunchtime and in sports lessons because it's important to stay slim and healthy.",
+      "audio": "39248-132703_90_b1_new.mp3"
+    },
+    {
+      "id": "b1-exercise-8",
+      "number": 16,
+      "skill": "Listening and Speaking",
+      "name": "Write what you hear",
+      "instruction": "Listen to the recording and type what you hear. You will hear the sentence only once.",
+      "questions": [
+        {
+          "id": "b1-exercise-8-answer-1",
+          "kind": "text",
+          "prompt": "Listen to the recording and type what you hear. You will hear the sentence only once."
+        }
+      ],
+      "audio": "39246-134757_85_b1_new.mp3",
+      "audioPlayLimit": 1
+    },
+    {
+      "id": "b1-exercise-9",
+      "number": 17,
+      "skill": "Writing",
+      "name": "Rewrite the passage",
+      "instruction": "Read the passage. After 30 seconds, the passage will disappear. Rewrite the passage in your own words. You have 90 seconds to write your response.",
+      "questions": [
+        {
+          "id": "b1-exercise-9-answer-1",
+          "kind": "text",
+          "prompt": "Read the passage. After 30 seconds, the passage will disappear. Rewrite the passage in your own words. You have 90 seconds to write your response."
+        }
+      ],
+      "passage": "Mrs Jones asked her husband to get some fish for dinner. Mr Jones went to the supermarket on the way home from work. He saw a lot of things on sale and came home with drinks, chips and cake. Unfortunately, when he got home, he realised that he had forgotten to buy the fish."
+    },
+    {
+      "id": "b1-exercise-10",
+      "number": 18,
+      "skill": "Writing",
+      "name": "Write an essay",
+      "instruction": "Read the question. You have 10 minutes to write your response. You must write at least 75 words.",
+      "questions": [
+        {
+          "id": "b1-exercise-10-answer-1",
+          "kind": "essay",
+          "prompt": "Teachers should always give their students homework. Do you agree or disagree with this statement? Why or why not?",
+          "wordTarget": "at least 75 words",
+          "minWords": 75
+        }
+      ]
+    }
+  ]
+}

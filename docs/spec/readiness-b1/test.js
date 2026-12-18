@@ -42,6 +42,8 @@ function mountReadinessExam() {
 
 const readinessTitles = {
   short_answer: 'Read and answer the questions',
+  reading_choice: 'Read and choose the answers',
+  reading_multiple: 'Read and choose two answers',
   gap_fill: 'Complete the gap',
   read_aloud: 'Read aloud',
   describe_a_picture: 'Describe the picture',
@@ -93,8 +95,34 @@ class ReadinessTest {
     mountReadinessExam();
     this.sample = sample;
     this.callbacks = callbacks;
+    this.ui = Object.fromEntries([
+      'exam', 'exam-name', 'sections', 'progress', 'progress-meter', 'attempt-time', 'attempt-value', 'section-label', 'question-title', 'instructions',
+      'question-body', 'test-scroll', 'test-status', 'next', 'continue-dialog', 'continue-copy',
+    ].map(id => [id, document.getElementById(id)]));
+    this.ui['exam-name'].textContent = sample.title;
+    this.setFormVersion(sample.form_version);
+    this.ui.next.addEventListener('click', () => this.next());
+    document.getElementById('confirm-advance').addEventListener('click', () => {
+      this.ui['continue-dialog'].close();
+      this.advance();
+    });
+    document.getElementById('cancel-advance').addEventListener('click', () => this.ui['continue-dialog'].close());
+    this.ui['continue-dialog'].addEventListener('close', () => this.ui.next.focus());
+    window.addEventListener('pagehide', () => { this.disposePage(); this.stopInput(); });
+  }
+
+  setFormVersion(version) {
+    clearInterval(this.attemptTicker);
+    this.ui['attempt-time'].hidden = true;
+    this.formVersion = version;
+    this.sections = this.sample.sections.map(section => ({
+      ...section, exercises: section.exercises.filter(item =>
+        (item.form_version ?? 1) <= version && version <= (item.last_form_version ?? this.sample.form_version)),
+    }));
+    this.exerciseCount = this.sections.reduce((count, section) => count + section.exercises.length, 0);
+    this.ui['progress-meter'].max = this.exerciseCount;
     this.pages = [{ type: 'speaker_check' }, { type: 'mic_check' }];
-    sample.sections.forEach((section, index) => {
+    this.sections.forEach((section, index) => {
       const [introImage, ...instructionImages] = section.instruction_images ?? [];
       this.pages.push({ type: 'section_intro', section: index, image: introImage });
       if (index === 1) {
@@ -106,34 +134,26 @@ class ReadinessTest {
       for (const item of section.exercises) this.pages.push({ ...item, section: index });
     });
     this.pages.push({ type: 'end' });
-    this.ui = Object.fromEntries([
-      'exam', 'exam-name', 'sections', 'progress', 'progress-meter', 'attempt-time', 'attempt-value', 'section-label', 'question-title', 'instructions',
-      'question-body', 'test-scroll', 'test-status', 'next', 'continue-dialog', 'continue-copy',
-    ].map(id => [id, document.getElementById(id)]));
-    this.ui['exam-name'].textContent = sample.title;
-    this.ui['progress-meter'].max = sample.exercise_screens;
-    this.ui.next.addEventListener('click', () => this.next());
-    document.getElementById('confirm-advance').addEventListener('click', () => {
-      this.ui['continue-dialog'].close();
-      this.advance();
-    });
-    document.getElementById('cancel-advance').addEventListener('click', () => this.ui['continue-dialog'].close());
-    this.ui['continue-dialog'].addEventListener('close', () => this.ui.next.focus());
-    window.addEventListener('pagehide', () => { this.disposePage(); this.stopInput(); });
   }
 
   get page() { return this.pages[this.state.index]; }
   get draft() { return this.state.drafts[this.state.index] ??= {}; }
   freshState() { return { id: crypto.randomUUID(), index: 0, entered: Date.now(), drafts: {}, complete: false, returned: false }; }
 
-  open() {
+  open(firstPageType) {
+    this.setFormVersion(this.sample.form_version);
     this.state = this.freshState();
+    if (firstPageType) this.state.index = Math.max(0, this.pages.findIndex(page => page.type === firstPageType));
+    this.state.formVersion = this.formVersion;
+    this.state.expiresAt = Date.now() + this.sample.duration_minutes * 60_000;
     this.callbacks.onOpen(false);
     this.save();
     this.render();
+    this.startClock(this.state.expiresAt - Date.now());
   }
 
-  openDesktop({ state, remainingMilliseconds, submitted }) {
+  openDesktop({ state, remainingMilliseconds, submitted, formVersion }) {
+    this.setFormVersion(formVersion ?? this.sample.form_version);
     this.state = state?.drafts && this.pages[state.index] ? state : this.freshState();
     if (submitted) {
       this.state.index = this.pages.length - 1;
@@ -141,11 +161,15 @@ class ReadinessTest {
     }
     this.callbacks.onOpen(this.state.complete);
     this.render();
-    if (!submitted) {
-      this.deadline = performance.now() + Math.max(0, remainingMilliseconds);
-      this.attemptTicker = setInterval(() => this.updateDeadline(), 250);
-      this.updateDeadline();
-    }
+    if (!submitted) this.startClock(remainingMilliseconds);
+  }
+
+  startClock(remainingMilliseconds) {
+    clearInterval(this.attemptTicker);
+    this.expired = false;
+    this.deadline = performance.now() + Math.max(0, remainingMilliseconds);
+    this.attemptTicker = setInterval(() => this.updateDeadline(), 250);
+    this.updateDeadline();
   }
 
   updateDeadline() {
@@ -168,7 +192,9 @@ class ReadinessTest {
   resume() {
     try {
       const state = JSON.parse(sessionStorage.getItem(this.callbacks.storageKey ?? readinessStorageKey));
-      if (!state || !this.pages[state.index] || !state.drafts) return;
+      if (!state?.drafts) return;
+      this.setFormVersion(state.formVersion ?? 1);
+      if (!this.pages[state.index]) return;
       this.state = state;
     } catch {
       return;
@@ -180,6 +206,7 @@ class ReadinessTest {
     }
     this.callbacks.onOpen(this.state.complete);
     this.render();
+    if (!this.state.complete && Number.isFinite(this.state.expiresAt)) this.startClock(this.state.expiresAt - Date.now());
     return true;
   }
 
@@ -210,9 +237,9 @@ class ReadinessTest {
 
   header() {
     const completed = this.pages.slice(0, this.state.index).filter(page => page.position);
-    this.ui.progress.textContent = completed.length + ' / ' + this.sample.exercise_screens;
+    this.ui.progress.textContent = completed.length + ' / ' + this.exerciseCount;
     this.ui['progress-meter'].value = completed.length;
-    this.ui.sections.replaceChildren(...this.sample.sections.map((part, index) => {
+    this.ui.sections.replaceChildren(...this.sections.map((part, index) => {
       const step = readinessElement('li');
       const count = completed.filter(page => page.section === index).length;
       const current = this.page.section === index;
@@ -231,7 +258,7 @@ class ReadinessTest {
     const page = this.page;
     this.ui.exam.dataset.page = page.type;
     this.ui.exam.dataset.exercise = Boolean(page.position);
-    const section = this.sample.sections[page.section];
+    const section = this.sections[page.section];
     this.ui['section-label'].textContent = section
       ? 'Section ' + (page.section + 1) + ' · ' + section.name + (page.position ? ' · ' + page.position + ' of ' + section.exercises.length : '')
       : page.type === 'end' ? '' : 'Equipment check';
@@ -263,6 +290,10 @@ class ReadinessTest {
       const list = readinessElement('ul');
       list.append(...section.section_instructions.filter((_, index) => page.section !== 1 || index < 6)
         .map(text => readinessElement('li', text)));
+      for (const exercise of section.exercises.filter(item => item.form_version === 2 && item.questions))
+        list.append(readinessElement('li', exercise.title + ' · ' + exercise.questions.length + ' questions'));
+      if (page.section === 0 && this.formVersion === 3)
+        list.append(readinessElement('li', 'Choose one answer in four tasks, choose two in three tasks, and type a short answer in three tasks.'));
       return page.image ? this.columns(list, this.image(page.image, '')) : list;
     }
     if (page.type === 'listening_intro') {
@@ -284,6 +315,7 @@ class ReadinessTest {
       ? 'Your practice attempt is complete.'
       : 'Select Finish to complete your practice attempt.');
     if (page.type === 'short_answer') return this.shortAnswers(page);
+    if (page.type === 'reading_choice' || page.type === 'reading_multiple') return this.readingChoices(page);
     if (page.type === 'gap_fill') return this.gapFill(page);
     if (page.type === 'rewrite' || page.type === 'essay') return this.writing(page);
     if (page.type === 'read_aloud') {
@@ -328,11 +360,13 @@ class ReadinessTest {
   }
 
   shortAnswers(page) {
-    const example = readinessElement('div', '', 'readiness-example');
-    example.append(readinessElement('strong', 'Example'), readinessElement('p', page.pearson_example.question),
-      readinessElement('p', page.pearson_example.response_shown));
     const responses = readinessElement('div', '', 'readiness-stack');
-    responses.append(example);
+    if (page.pearson_example) {
+      const example = readinessElement('div', '', 'readiness-example');
+      example.append(readinessElement('strong', 'Example'), readinessElement('p', page.pearson_example.question),
+        readinessElement('p', page.pearson_example.response_shown));
+      responses.append(example);
+    }
     page.questions.forEach((question, index) => {
       const { label, input } = this.textField((index + 1) + '. ' + question, 'answer' + index);
       const hint = readinessElement('small', 'Use no more than three words.');
@@ -343,24 +377,60 @@ class ReadinessTest {
       label.append(hint);
       responses.append(label);
     });
-    return this.columns(this.passage(page.text, page.title, page.images[0]), responses);
+    return this.columns(this.passage(page.text, page.title, page.images?.[0]), responses);
   }
 
-  gapFill(page) {
+  readingChoices(page) {
+    const responses = readinessElement('div', '', 'readiness-stack');
+    page.questions.forEach((question, index) => {
+      const choices = Object.fromEntries(question.choices.map((text, letter) => [String.fromCharCode(65 + letter), text]));
+      const caption = page.questions.length === 1 ? question.text : (index + 1) + '. ' + question.text;
+      responses.append(this.choiceGroup(caption, choices, 'answer' + index, page.select_count));
+    });
+    return this.columns(this.passage(page.text, page.title), responses);
+  }
+
+  choiceGroup(caption, choices, field, limit) {
     const group = readinessElement('fieldset', '', 'readiness-choice');
-    group.append(readinessElement('legend', 'Choose one answer'));
-    for (const [key, text] of Object.entries(page.choices)) {
+    group.append(readinessElement('legend', caption));
+    const selected = new Set(limit ? this.draft[field] ?? [] : []);
+    const status = limit ? readinessElement('small', '', 'readiness-choice-status') : null;
+    if (status) status.setAttribute('role', 'status');
+    const updateSelection = () => {
+      status.textContent = selected.size + ' of ' + limit + ' selected';
+      for (const input of group.querySelectorAll('input'))
+        input.disabled = !input.checked && selected.size >= limit;
+    };
+    for (const [key, text] of Object.entries(choices)) {
       const label = readinessElement('label');
       const input = readinessElement('input');
-      input.type = 'radio';
-      input.name = 'gap-choice';
-      input.checked = this.draft.choice === key;
-      input.addEventListener('change', () => { this.draft.choice = key; this.save(); });
+      input.type = limit ? 'checkbox' : 'radio';
+      input.name = field;
+      input.checked = limit ? selected.has(key) : this.draft[field] === key;
+      input.addEventListener('change', () => {
+        if (limit) {
+          if (input.checked) selected.add(key);
+          else selected.delete(key);
+          this.draft[field] = [...selected];
+          updateSelection();
+        } else {
+          this.draft[field] = key;
+        }
+        this.save();
+      });
       label.append(input, readinessElement('span', key + ' · ' + text));
       group.append(label);
     }
+    if (status) {
+      group.append(status);
+      updateSelection();
+    }
+    return group;
+  }
+
+  gapFill(page) {
     const left = readinessElement('div', '', 'readiness-stack');
-    left.append(this.passage(page.text, null, page.images[1]), group);
+    left.append(this.passage(page.text, null, page.images[1]), this.choiceGroup(page.question ?? 'Choose one answer', page.choices, 'choice'));
     return this.columns(left, this.image(page.images[0], '', 'frame'));
   }
 
@@ -745,7 +815,10 @@ class ReadinessTest {
     switch (page.type) {
       case 'mic_check': return draft.checked ? '' : 'No test recording was made. Continue without checking the microphone?';
       case 'short_answer':
+      case 'reading_choice':
         return page.questions.every((_, index) => draft['answer' + index]?.trim()) ? '' : 'Some answers are blank. Continue to the next exercise?';
+      case 'reading_multiple':
+        return draft.answer0?.length === page.select_count ? '' : 'Choose two answers or continue with your current response.';
       case 'gap_fill': return draft.choice ? '' : 'No option is selected. Continue to the next exercise?';
       case 'select_different_words': return draft.words?.length ? '' : 'No words are selected. Continue to the next exercise?';
       case 'repeat_sentence':

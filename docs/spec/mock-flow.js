@@ -7,6 +7,7 @@ const examMock = (() => {
   const candidateKey = 'examcenter.mock.candidate';
   const sampleDate = '2026-11-20';
   const examTitle = 'Readiness Sample Test B1';
+  const durationMinutes = 120;
   const rooms = { R01: 'Room 01', R02: 'Room 02' };
   const dayLabel = date => new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
@@ -31,7 +32,10 @@ const examMock = (() => {
   function appointments() {
     const states = JSON.parse(sessionStorage.getItem(appointmentsKey) ?? '{}');
     const bookings = JSON.parse(sessionStorage.getItem(bookingsKey) ?? '[]');
-    return [...roster, ...bookings].map(candidate => ({ ...candidate, state: states[candidate.id] ?? candidate.state }));
+    return [...roster, ...bookings].map(candidate => {
+      const saved = states[candidate.id];
+      return { ...candidate, state: saved?.state ?? saved ?? candidate.state };
+    });
   }
 
   function addCandidate(id,{firstName,lastName,phone,ccid,regId,date,time,roomCode}) {
@@ -47,22 +51,36 @@ const examMock = (() => {
     return id;
   }
 
-  function move(id, from, to) {
+  function move(id, from, to, reset = false) {
     if (appointments().find(candidate => candidate.id === id)?.state !== from) return false;
     const states = JSON.parse(sessionStorage.getItem(appointmentsKey) ?? '{}');
-    states[id] = to;
+    states[id] = { state: to, generation: (states[id]?.generation ?? 0) + Number(reset) };
     sessionStorage.setItem(appointmentsKey, JSON.stringify(states));
     return true;
   }
 
+  function canReset(state) {
+    return ['Admitted', 'Present', 'Started', 'Submitted'].includes(state);
+  }
+
+  function resetAdmission(id) {
+    const state = appointments().find(candidate => candidate.id === id)?.state;
+    return canReset(state) && move(id, state, 'Prepared', true);
+  }
+
+  function attemptKey(id) {
+    const states = JSON.parse(sessionStorage.getItem(appointmentsKey) ?? '{}');
+    const generation = states[id]?.generation ?? 0;
+    return 'examcenter.mock.readiness-b1.' + id + (generation ? '.' + generation : '');
+  }
+
   return {
-    sampleDate, examTitle, appointments, move, addCandidate, dayLabel, timeLabel,
+    sampleDate, examTitle, durationMinutes, appointments, move, addCandidate, dayLabel, timeLabel, canReset, resetAdmission, attemptKey,
     hasRoom: code => Object.hasOwn(rooms,code),
     username: () => sessionStorage.getItem(usernameKey) ?? '',
     signIn: username => sessionStorage.setItem(usernameKey, username),
     signOut: () => sessionStorage.removeItem(usernameKey),
     selected: () => sessionStorage.getItem(candidateKey),
     select: id => sessionStorage.setItem(candidateKey, id),
-    attemptKey: id => 'examcenter.mock.readiness-b1.' + id,
   };
 })();
