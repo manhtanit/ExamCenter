@@ -29,7 +29,6 @@ public sealed partial class LoginViewModel(
         try
         {
             _savedCandidateSetup = CandidateSetupStore.Load();
-            if (_savedCandidateSetup is { } saved) Username = saved.Username;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -38,11 +37,11 @@ public sealed partial class LoginViewModel(
         }
     }
 
-    public bool SaveCandidateSetup(CreateCandidateAppointmentRequest candidate, string username, string password)
+    public bool SaveCandidateSetup(CreateCandidateAppointmentRequest candidate)
     {
-        var key = _savedCandidateSetup is { } existing && existing.Appointment == candidate && existing.Username == username
+        var key = _savedCandidateSetup is { } existing && existing.Appointment == candidate
             ? existing.Key : $"candidate-setup-{Guid.NewGuid():N}";
-        var setup = new SavedCandidateSetup(key, username, PasswordHasher.Hash(password), candidate);
+        var setup = new SavedCandidateSetup(key, candidate);
         try
         {
             CandidateSetupStore.Save(setup);
@@ -55,8 +54,7 @@ public sealed partial class LoginViewModel(
 
         _savedCandidateSetup = setup;
         _candidateSetupLoadFailed = false;
-        Username = username;
-        LoginMessage = "Re-enter the password from Candidate setup.";
+        LoginMessage = "";
         return true;
     }
 
@@ -83,7 +81,7 @@ public sealed partial class LoginViewModel(
     public bool IsDemo => settings.Demo;
     private bool IsBuiltInDemo => IsDemo && demo.Server is { UsesImportedData: false };
     public string DemoHint => IsBuiltInDemo
-        ? "Enter a user name and password to sign in to the built-in demo."
+        ? "Select Login to open the built-in demo."
         : "Sign in with an account from the imported workbook.";
 
     [RelayCommand]
@@ -272,30 +270,16 @@ public sealed partial class LoginViewModel(
             LoginMessage = "Saved Candidate setup could not be read. Open Candidate setup to replace it.";
             return;
         }
-        if (string.IsNullOrWhiteSpace(Username))
+        if (!IsBuiltInDemo && string.IsNullOrWhiteSpace(Username))
         {
             LoginMessage = "Enter your user name.";
             return;
         }
 
-        var username = Username.Trim();
+        var username = Username?.Trim() ?? "";
         var password = box.Password;
-        if (_savedCandidateSetup is { } saved && !MatchesCandidateSetup(saved, username, password))
-        {
-            LoginMessage = "User and password must match Candidate setup.";
-            box.Clear();
-            box.Focus();
-            return;
-        }
         if (IsBuiltInDemo)
         {
-            if (string.IsNullOrWhiteSpace(password))
-            {
-                LoginMessage = "Enter a password.";
-                box.Focus();
-                return;
-            }
-
             // Keep the demo roles selectable while giving arbitrary names access to both areas.
             username = username.ToLowerInvariant() switch
             {
@@ -354,19 +338,6 @@ public sealed partial class LoginViewModel(
 
     private bool CanLogin() => !IsSigningIn && !IsUpdating;
 
-    private static bool MatchesCandidateSetup(SavedCandidateSetup setup, string username, string password)
-    {
-        try
-        {
-            return string.Equals(username, setup.Username, StringComparison.Ordinal) &&
-                   PasswordHasher.Verify(password, setup.PasswordHash);
-        }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or OverflowException)
-        {
-            return false;
-        }
-    }
-
     [RelayCommand(CanExecute = nameof(CanExit))]
     private void Exit() => navigator.Exit();
 
@@ -377,8 +348,7 @@ public sealed partial class LoginViewModel(
     {
         var help = "Use the user name and password issued by your test center.\n\n" +
                    "If you forgot your password or your account is locked, contact the test center administrator.";
-        if (_savedCandidateSetup is not null) help = "Use the same user and password as in Candidate setup.";
-        else if (IsBuiltInDemo) help = DemoHint;
+        if (IsBuiltInDemo) help = DemoHint;
         dialogs.Info(Area.Dm, "Login Help", help);
     }
 

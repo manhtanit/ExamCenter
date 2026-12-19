@@ -28,7 +28,10 @@ function mountReadinessExam() {
   </div>
   <footer class="readiness-footer">
     <p id="test-status" role="status" hidden></p>
-    <button type="button" class="test-button primary" id="next">Next</button>
+    <div class="readiness-navigation">
+      <button type="button" class="test-button" id="previous" hidden>Back</button>
+      <button type="button" class="test-button primary" id="next">Next</button>
+    </div>
   </footer>
 `;
   exam.insertAdjacentHTML('afterend', `<dialog class="readiness-dialog" id="continue-dialog" aria-labelledby="continue-title" aria-describedby="continue-copy">
@@ -97,14 +100,17 @@ class ReadinessTest {
     this.callbacks = callbacks;
     this.ui = Object.fromEntries([
       'exam', 'exam-name', 'sections', 'progress', 'progress-meter', 'attempt-time', 'attempt-value', 'section-label', 'question-title', 'instructions',
-      'question-body', 'test-scroll', 'test-status', 'next', 'continue-dialog', 'continue-copy',
+      'question-body', 'test-scroll', 'test-status', 'previous', 'next', 'continue-dialog', 'continue-copy',
     ].map(id => [id, document.getElementById(id)]));
     this.ui['exam-name'].textContent = sample.title;
     this.setFormVersion(sample.form_version);
+    this.ui.previous.addEventListener('click', () => {
+      if (this.page.position > 1 && !this.ui.previous.hidden && !this.ui.previous.disabled) this.move(-1);
+    });
     this.ui.next.addEventListener('click', () => this.next());
     document.getElementById('confirm-advance').addEventListener('click', () => {
       this.ui['continue-dialog'].close();
-      this.advance();
+      this.move(1);
     });
     document.getElementById('cancel-advance').addEventListener('click', () => this.ui['continue-dialog'].close());
     this.ui['continue-dialog'].addEventListener('close', () => this.ui.next.focus());
@@ -266,6 +272,9 @@ class ReadinessTest {
     instruction.hidden = !page.instruction;
     instruction.textContent = page.instruction ?? '';
     this.ui.next.disabled = false;
+    const readingQuestion = this.formVersion >= 4 && page.section === 0 && Boolean(page.position);
+    this.ui.previous.hidden = !readingQuestion;
+    this.ui.previous.disabled = !readingQuestion || page.position === 1;
     const returnLabel = this.callbacks.returnLabel ?? 'Return to Delivery Manager';
     this.ui.next.textContent = page.type === 'end' ? this.state.complete ? returnLabel : 'Finish' : 'Next';
     this.ui['test-scroll'].scrollTop = 0;
@@ -294,6 +303,8 @@ class ReadinessTest {
         list.append(readinessElement('li', exercise.title + ' · ' + exercise.questions.length + ' questions'));
       if (page.section === 0 && this.formVersion === 3)
         list.append(readinessElement('li', 'Choose one answer in four tasks, choose two in three tasks, and type a short answer in three tasks.'));
+      if (page.section === 0 && this.formVersion >= 4)
+        list.append(readinessElement('li', 'Each of the ten passages has five questions. Use Back to review a previous Reading screen.'));
       return page.image ? this.columns(list, this.image(page.image, '')) : list;
     }
     if (page.type === 'listening_intro') {
@@ -387,7 +398,9 @@ class ReadinessTest {
       const caption = page.questions.length === 1 ? question.text : (index + 1) + '. ' + question.text;
       responses.append(this.choiceGroup(caption, choices, 'answer' + index, page.select_count));
     });
-    return this.columns(this.passage(page.text, page.title), responses);
+    const passage = this.passage(page.text, page.title, page.images?.[1]);
+    if (page.images?.[0]) passage.append(this.image(page.images[0], 'Gym entrance', 'frame'));
+    return this.columns(passage, responses);
   }
 
   choiceGroup(caption, choices, field, limit) {
@@ -806,7 +819,7 @@ class ReadinessTest {
     if (warning) {
       this.ui['continue-copy'].textContent = warning;
       this.ui['continue-dialog'].showModal();
-    } else this.advance();
+    } else this.move(1);
   }
 
   incompleteMessage() {
@@ -818,7 +831,8 @@ class ReadinessTest {
       case 'reading_choice':
         return page.questions.every((_, index) => draft['answer' + index]?.trim()) ? '' : 'Some answers are blank. Continue to the next exercise?';
       case 'reading_multiple':
-        return draft.answer0?.length === page.select_count ? '' : 'Choose two answers or continue with your current response.';
+        return page.questions.every((_, index) => draft['answer' + index]?.length === page.select_count)
+          ? '' : 'Choose two answers for each question or continue with your current responses.';
       case 'gap_fill': return draft.choice ? '' : 'No option is selected. Continue to the next exercise?';
       case 'select_different_words': return draft.words?.length ? '' : 'No words are selected. Continue to the next exercise?';
       case 'repeat_sentence':
@@ -833,21 +847,24 @@ class ReadinessTest {
     }
   }
 
-  async advance() {
+  async move(direction) {
     if (this.advancing || this.page.type === 'end') return;
     this.advancing = true;
-    const nextState = { ...this.state, index: this.state.index + 1, entered: Date.now() };
+    const nextState = { ...this.state, index: this.state.index + direction, entered: Date.now() };
     if (this.callbacks.checkpoint) {
       clearTimeout(this.delayedCheckpoint);
       const body = this.ui['question-body'];
+      const previousWasDisabled = this.ui.previous.disabled;
       body.inert = true;
       this.ui.next.disabled = true;
+      this.ui.previous.disabled = true;
       try {
         await this.callbacks.checkpoint(nextState);
         if (this.expired) return;
       } catch (error) {
         if (!this.expired) {
           this.ui.next.disabled = false;
+          this.ui.previous.disabled = previousWasDisabled;
           this.status(error.message);
         }
         return;
@@ -860,10 +877,13 @@ class ReadinessTest {
     if (!this.callbacks.checkpoint) this.save();
     this.render();
     this.ui.next.disabled = true;
+    const previousWasDisabled = this.ui.previous.disabled;
+    this.ui.previous.disabled = true;
     const nextWasDisabled = this.page.type === 'speaker_check' && !this.draft.checked;
     setTimeout(() => {
       this.advancing = false;
       this.ui.next.disabled = nextWasDisabled || this.activeRecorder?.state === 'recording';
+      this.ui.previous.disabled = previousWasDisabled;
     }, 300);
   }
 }

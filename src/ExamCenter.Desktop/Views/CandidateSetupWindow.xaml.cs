@@ -6,10 +6,9 @@ namespace ExamCenter.Desktop.Views;
 
 public partial class CandidateSetupWindow
 {
-    public CandidateSetupWindow(string username, CreateCandidateAppointmentRequest candidate)
+    public CandidateSetupWindow(CreateCandidateAppointmentRequest candidate)
     {
         InitializeComponent();
-        UserField.Text = username;
         FirstNameField.Text = candidate.FirstName;
         LastNameField.Text = candidate.LastName;
         PhoneField.Text = candidate.Phone;
@@ -20,27 +19,13 @@ public partial class CandidateSetupWindow
         RoomCodeField.Text = candidate.RoomCode;
     }
 
-    public string Username => UserField.Text.Trim();
-    public string Password => PasswordField.Password;
     public CreateCandidateAppointmentRequest Candidate => new(FirstNameField.Text.Trim(), LastNameField.Text.Trim(),
         PhoneField.Text.Trim(), CcidField.Text.Trim(), RegIdField.Text.Trim(),
         DateField.Text.Trim(), TimeField.Text.Trim(), RoomCodeField.Text.Trim().ToUpperInvariant());
 
-    public void ClearPassword() => PasswordField.Clear();
-
     private void Continue_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(Username))
-        {
-            ShowValidation("Enter a user name.");
-            UserField.Focus();
-        }
-        else if (string.IsNullOrWhiteSpace(Password))
-        {
-            ShowValidation("Enter a password.");
-            PasswordField.Focus();
-        }
-        else if (string.IsNullOrEmpty(Candidate.FirstName) || string.IsNullOrEmpty(Candidate.LastName) ||
+        if (string.IsNullOrEmpty(Candidate.FirstName) || string.IsNullOrEmpty(Candidate.LastName) ||
                  string.IsNullOrEmpty(Candidate.RegId) || string.IsNullOrEmpty(Candidate.RoomCode))
         {
             ShowValidation("Enter FirstName, LastName, RegID and RoomCode.");

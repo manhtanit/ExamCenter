@@ -142,13 +142,16 @@ public static class ReadinessSample
     public const string FormCode = "B1-READINESS-SAMPLE";
     public const int LegacyFormVersion = 1;
     public const int PreviousFormVersion = 2;
-    public const int FormVersion = 3;
+    public const int ReadingReviewFormVersion = 4;
+    public const int FormVersion = ReadingReviewFormVersion;
     public const string Title = "Readiness Sample Test B1";
     public const int DurationMinutes = 120;
     public const string CheckpointId = "readiness-checkpoint";
     public const int LegacyLastScreenIndex = 17;
     public const int PreviousLastScreenIndex = 19;
     public const int LastScreenIndex = 25;
+    public const int FirstReadingScreenIndex = 3;
+    public const int LastReadingScreenIndex = 12;
 }
 
 public sealed record ExamContentDto(string Title, int DurationMinutes, IReadOnlyList<ExamSectionDto> Sections);

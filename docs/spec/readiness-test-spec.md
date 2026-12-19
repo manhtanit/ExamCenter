@@ -144,7 +144,7 @@ Example · Who can the businesses collaborate with? → `university`
 
 ## Bộ nội dung B1 để nghiệm thu luồng
 
-Đề B1 có 120 phút. Phiên bản 3 có mười màn Đọc, mỗi màn gồm một đoạn và một câu hỏi. Lượt thi đã bắt đầu giữ nội dung của phiên bản được giao lúc mở bài.
+Đề B1 có 120 phút. Phiên bản 4 có mười màn Đọc, mỗi màn gồm một đoạn và năm câu hỏi. Có thể dùng **Back** trong phần Đọc để quay lại màn trước và sửa đáp án. Lượt thi đã bắt đầu giữ nội dung của phiên bản được giao lúc mở bài.
 
 | Phần | Thứ tự màn hình bài tập trong B1 Sample |
 |---|---|

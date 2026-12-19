@@ -17,13 +17,6 @@
     </Window.Resources>
 
     <StackPanel Margin="18">
-        <TextBlock Text="Sign-in details" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <Label Content="User" Target="{Binding ElementName=UserField}" Style="{StaticResource FieldLabel}"/>
-        <TextBox x:Name="UserField" AutomationProperties.Name="User" Margin="0,0,0,10"/>
-        <Label Content="Password" Target="{Binding ElementName=PasswordField}" Style="{StaticResource FieldLabel}"/>
-        <PasswordBox x:Name="PasswordField" AutomationProperties.Name="Password" MinHeight="26"/>
-
-        <Border Margin="0,17,0,13" BorderBrush="#C6D2DA" BorderThickness="0,1,0,0"/>
         <TextBlock Text="Candidate details" FontWeight="SemiBold" Margin="0,0,0,8"/>
         <TextBlock Text="This setup is saved on this computer. Sign in to open the B1 appointment in AM." Margin="0,0,0,8" TextWrapping="Wrap"/>
         <UniformGrid Columns="2" Margin="0,0,0,10">

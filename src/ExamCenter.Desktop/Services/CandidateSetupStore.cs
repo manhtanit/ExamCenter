@@ -3,8 +3,7 @@ using ExamCenter.Contracts;
 
 namespace ExamCenter.Desktop.Services;
 
-internal sealed record SavedCandidateSetup(string Key, string Username, string PasswordHash,
-    CreateCandidateAppointmentRequest Appointment);
+internal sealed record SavedCandidateSetup(string Key, CreateCandidateAppointmentRequest Appointment);
 
 internal static class CandidateSetupStore
 {
@@ -15,8 +14,7 @@ internal static class CandidateSetupStore
         try
         {
             var setup = JsonSerializer.Deserialize<SavedCandidateSetup>(File.ReadAllText(SetupPath), ApiJson.Options);
-            if (setup?.Appointment is null || string.IsNullOrWhiteSpace(setup.Key) ||
-                string.IsNullOrWhiteSpace(setup.Username) || string.IsNullOrWhiteSpace(setup.PasswordHash))
+            if (setup?.Appointment is null || string.IsNullOrWhiteSpace(setup.Key))
                 throw new JsonException("Saved Candidate setup is incomplete.");
             return setup;
         }

@@ -3,7 +3,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.2.5</Version>
+    <Version>0.2.6</Version>
     <Company>Exam Center</Company>
     <!-- Lets the WPF project build (not run) on Linux/macOS. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

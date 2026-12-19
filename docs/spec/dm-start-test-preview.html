@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DM - Appointment Selection Preview</title>
 <link rel="stylesheet" href="exam-center-ui.css">
-<link rel="stylesheet" href="readiness-b1/test.css?v=10-reading">
+<link rel="stylesheet" href="readiness-b1/test.css?v=50-reading">
 <style>
 :root{font:14px Tahoma,Arial,sans-serif;color:#20241e;background:#6b7160;--classic:#d4d0c8;--olive:#747950;--selection:#303728;--rule:#c7cec8;--ink:#263f45;--paper:#fffefb}*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;padding:20px;min-width:320px}button,input,textarea{font:inherit}button{color:inherit;cursor:pointer}
@@ -145,8 +145,8 @@ body.dm-layout .window.minimized{min-height:0;height:auto;resize:none}
 <h2 id="dm-info-title"></h2><p id="dm-info-copy"></p>
 <div class="button-set"><form method="dialog"><button class="test-button primary">OK</button></form></div></dialog>
 <script src="mock-flow.js?v=reset"></script>
-<script src="readiness-b1/sample-data.js?v=3"></script>
-<script src="readiness-b1/test.js?v=10-reading"></script>
+<script src="readiness-b1/sample-data.js?v=4"></script>
+<script src="readiness-b1/test.js?v=50-reading"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -155,7 +155,7 @@ let selectedId=examMock.selected();
 const params=new URLSearchParams(location.search);
 const launchedFromAdmission=params.get('from')==='admit';
 const readingPreview=params.get('view')==='reading';
-const readingPreviewKey='examcenter.mock.readiness-b1.reading-preview.v3';
+const readingPreviewKey='examcenter.mock.readiness-b1.reading-preview.v4';
 const dmTitle=document.title;
 let activeAttempt=params.get('attempt');
 let activeAttemptKey=examMock.attemptKey(activeAttempt);

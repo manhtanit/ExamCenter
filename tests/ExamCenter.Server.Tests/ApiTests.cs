@@ -429,15 +429,19 @@ public sealed class AttemptTests
         Assert.Equal(18, attempt.Content.Sections.Count);
         var reading = attempt.Content.Sections.Where(section => section.Skill == "Reading").ToArray();
         Assert.Equal(10, reading.Length);
-        Assert.All(reading, section =>
+        var kinds = Enumerable.Repeat("choice", 4).Concat(Enumerable.Repeat("multi_choice", 3)).Concat(Enumerable.Repeat("short", 3));
+        foreach (var (section, kind) in reading.Zip(kinds))
         {
             Assert.False(string.IsNullOrWhiteSpace(section.Passage));
-            Assert.False(string.IsNullOrWhiteSpace(Assert.Single(section.Questions).Prompt));
-        });
-        var kinds = reading.Select(section => Assert.Single(section.Questions)).ToArray();
-        Assert.Equal(Enumerable.Repeat("choice", 4).Concat(Enumerable.Repeat("multi_choice", 3)).Concat(Enumerable.Repeat("short", 3)),
-            kinds.Select(question => question.Kind));
-        Assert.All(kinds.Skip(4).Take(3), question => Assert.Equal(2, question.SelectionCount));
+            Assert.Equal(5, section.Questions.Count);
+            Assert.All(section.Questions, question =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(question.Prompt));
+                Assert.Equal(kind, question.Kind);
+                if (kind == "multi_choice") Assert.Equal(2, question.SelectionCount);
+            });
+        }
+        Assert.Equal(50, reading.SelectMany(section => section.Questions).Select(question => question.Id).Distinct().Count());
         Assert.Equal("OPEN", attempt.Status);
 
         await (await dm.PutAsJsonAsync($"{url}/answers/{FirstAnswer}", new SaveAnswerRequest("1", 2), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
@@ -465,6 +469,7 @@ public sealed class AttemptTests
     [Theory]
     [InlineData(1, 70, 10, 18)]
     [InlineData(2, 120, 12, 20)]
+    [InlineData(3, 120, 18, 26)]
     public async Task Legacy_readiness_attempt_keeps_its_time_limit_and_screen_count(int formVersion, int minutes, int sections, int invalidIndex)
     {
         await using var app = await TestApp.StartAsync();
@@ -488,6 +493,14 @@ public sealed class AttemptTests
         var beyondLegacyEnd = $$$"""{"index":{{{invalidIndex}}},"entered":1763611200000,"drafts":{}}""";
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
             (await dm.PutAsJsonAsync(checkpointUrl, new SaveAnswerRequest(beyondLegacyEnd, 1), ApiJson.Options)).StatusCode);
+        if (formVersion == 3)
+        {
+            const string secondReading = """{"index":4,"entered":1763611200000,"drafts":{}}""";
+            const string firstReading = """{"index":3,"entered":1763611201000,"drafts":{}}""";
+            await (await dm.PutAsJsonAsync(checkpointUrl, new SaveAnswerRequest(secondReading, 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+            Assert.Equal(HttpStatusCode.Conflict,
+                (await dm.PutAsJsonAsync(checkpointUrl, new SaveAnswerRequest(firstReading, 2), ApiJson.Options)).StatusCode);
+        }
     }
 
     [Fact]
@@ -526,26 +539,28 @@ public sealed class AttemptTests
     }
 
     [Fact]
-    public async Task Readiness_checkpoint_resumes_the_saved_screen_and_rejects_a_rewind()
+    public async Task Readiness_checkpoint_saves_back_navigation_within_reading_only()
     {
         await using var app = await TestApp.StartAsync();
         var (dm, start) = await StartGreenAsync(app);
         var url = $"/api/v1/test-attempts/{start.AttemptId}";
         var checkpoint = $"{url}/answers/{ReadinessSample.CheckpointId}";
         const string first = """{"index":5,"entered":1763611200000,"drafts":{}}""";
-        const string next = """{"index":6,"entered":1763611201000,"drafts":{"5":{"choice":"B"}}}""";
+        const string next = """{"index":6,"entered":1763611201000,"drafts":{"5":{"answer0":"B"}}}""";
+        const string back = """{"index":5,"entered":1763611202000,"drafts":{"5":{"answer0":"B"}}}""";
         await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(first, 1), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
         await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(next, 2), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
-        var rewind = await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(first, 3), ApiJson.Options);
-        Assert.Equal(HttpStatusCode.Conflict, rewind.StatusCode);
-        var malformed = await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest("[]", 3), ApiJson.Options);
+        await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(back, 3), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        var malformed = await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest("[]", 4), ApiJson.Options);
         Assert.False(malformed.IsSuccessStatusCode);
         var reopened = await (await dm.GetAsync(url)).ReadAsync<AttemptDto>();
-        Assert.Equal(next, Assert.Single(reopened.Answers).Value);
+        Assert.Equal(back, Assert.Single(reopened.Answers).Value);
         const string last = """{"index":25,"entered":1763611202000,"drafts":{}}""";
-        await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(last, 3), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        await (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(last, 4), ApiJson.Options)).ReadAsync<SaveAnswerResponse>();
+        var rewind = await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(back, 5), ApiJson.Options);
+        Assert.Equal(HttpStatusCode.Conflict, rewind.StatusCode);
         const string beyondLast = """{"index":26,"entered":1763611202000,"drafts":{}}""";
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
-            (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(beyondLast, 4), ApiJson.Options)).StatusCode);
+            (await dm.PutAsJsonAsync(checkpoint, new SaveAnswerRequest(beyondLast, 5), ApiJson.Options)).StatusCode);
     }
 }

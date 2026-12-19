@@ -250,7 +250,9 @@ body.test-layout {
   gap: 7px 16px;
 }
 .readiness-footer p { grid-column: 1; margin: 0; color: var(--test-muted); }
-.readiness-footer #next { grid-column: 2; min-width: 132px; min-height: 39px; }
+.readiness-navigation { grid-column: 2; display: flex; gap: 10px; }
+.readiness-navigation button { min-width: 108px; min-height: 39px; }
+.readiness-navigation #next { min-width: 132px; }
 
 @media (max-width: 760px) {
   .readiness .readiness-columns,
@@ -264,5 +266,5 @@ body.test-layout {
   .readiness-sections small { font-size: .69rem; }
   .readiness-footer { grid-template-columns: 1fr; }
   .readiness-footer p { grid-column: 1; text-align: center; }
-  .readiness-footer #next { grid-column: 1; justify-self: center; }
+  .readiness-navigation { grid-column: 1; justify-self: center; }
 }

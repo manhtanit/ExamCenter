@@ -22,17 +22,8 @@ public partial class LoginWindow
         if (DataContext is not LoginViewModel login || login.IsSigningIn || login.IsUpdating ||
             login.ImportDataCommand.IsRunning || login.ResetDataCommand.IsRunning) return;
 
-        var setup = new CandidateSetupWindow(login.Username, login.CandidateSetup) { Owner = this, Icon = Icon };
-        try
-        {
-            if (setup.ShowDialog() != true) return;
-            if (!login.SaveCandidateSetup(setup.Candidate, setup.Username, setup.Password)) return;
-            PasswordField.Clear();
-            PasswordField.Focus();
-        }
-        finally
-        {
-            setup.ClearPassword();
-        }
+        var setup = new CandidateSetupWindow(login.CandidateSetup) { Owner = this, Icon = Icon };
+        if (setup.ShowDialog() == true && login.SaveCandidateSetup(setup.Candidate))
+            UsernameField.Focus();
     }
 }

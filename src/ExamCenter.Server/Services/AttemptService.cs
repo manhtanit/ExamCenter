@@ -46,8 +46,15 @@ public sealed class AttemptService(ExamCenterDb db, StaffContext staff, TimeProv
 
         var now = clock.GetUtcNow();
         var row = await db.Answers.FirstOrDefaultAsync(x => x.AttemptId == id && x.QuestionId == questionId);
-        if (isCheckpoint && row is not null && req.Revision > row.Revision && screenIndex < ReadinessScreenIndex(row.Value, lastScreenIndex))
-            throw new ApiException(409, ErrorCodes.VersionConflict, "The practice test has already moved past this screen. Reopen the attempt to continue.");
+        if (isCheckpoint && row is not null && req.Revision > row.Revision)
+        {
+            var previousScreen = ReadinessScreenIndex(row.Value, lastScreenIndex);
+            var readingBack = attempt.ExamFormVersion >= ReadinessSample.ReadingReviewFormVersion &&
+                previousScreen <= ReadinessSample.LastReadingScreenIndex &&
+                screenIndex >= ReadinessSample.FirstReadingScreenIndex && screenIndex == previousScreen - 1;
+            if (screenIndex < previousScreen && !readingBack)
+                throw new ApiException(409, ErrorCodes.VersionConflict, "The practice test has already moved past this screen. Reopen the attempt to continue.");
+        }
         if (row is null)
         {
             row = new AttemptAnswer { AttemptId = id, QuestionId = questionId, Value = req.Value, Revision = req.Revision, UpdatedAt = now };
