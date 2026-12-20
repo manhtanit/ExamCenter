@@ -6,7 +6,7 @@ const examMock = (() => {
   const usernameKey = 'examcenter.mock.username';
   const candidateKey = 'examcenter.mock.candidate';
   const sampleDate = '2026-11-20';
-  const examTitle = 'Readiness Sample Test B1';
+  const examTitle = 'Readiness Sample Test B2';
   const durationMinutes = 120;
   const rooms = { R01: 'Room 01', R02: 'Room 02' };
   const dayLabel = date => new Intl.DateTimeFormat('en-US', {

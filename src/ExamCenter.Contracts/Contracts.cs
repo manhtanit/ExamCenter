@@ -130,6 +130,7 @@ public sealed record VersionedRequest(int ExpectedVersion);
 public sealed record StartRequest(int ExpectedVersion, string? WorkstationId);
 
 public sealed record StartResponse(Guid AttemptId, string ExamFormCode, int ExamFormVersion, DateTimeOffset ExpiresAt, AppointmentDto Appointment);
+public sealed record DirectAdmissionResponse(StartResponse? StartedTest);
 
 public sealed record ReportCaseRequest(string Reason);
 
@@ -139,12 +140,14 @@ public sealed record CaseDto(Guid CaseId, Guid AppointmentId, string Reason, Dat
 
 public static class ReadinessSample
 {
+    // Stored form identifier shared by existing appointments and attempts.
     public const string FormCode = "B1-READINESS-SAMPLE";
+    public const string ExamCode = "B2-READINESS";
     public const int LegacyFormVersion = 1;
     public const int PreviousFormVersion = 2;
     public const int ReadingReviewFormVersion = 4;
     public const int FormVersion = ReadingReviewFormVersion;
-    public const string Title = "Readiness Sample Test B1";
+    public const string Title = "Readiness Sample Test B2";
     public const int DurationMinutes = 120;
     public const string CheckpointId = "readiness-checkpoint";
     public const int LegacyLastScreenIndex = 17;

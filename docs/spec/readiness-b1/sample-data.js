@@ -1,5 +1,5 @@
 const readinessSample = {
-  "title": "Readiness Sample Test B1",
+  "title": "Readiness Sample Test B2",
   "publisher": "Pearson sample with original DM reading questions",
   "form_version": 4,
   "duration_minutes": 120,

@@ -71,7 +71,7 @@ public sealed class AppNavigator
 
     public bool CanOpenTest(Area origin, string examCode)
     {
-        if (examCode != ReadinessSample.FormCode) return true;
+        if (examCode is not (ReadinessSample.FormCode or ReadinessSample.ExamCode)) return true;
         try
         {
             CoreWebView2Environment.GetAvailableBrowserVersionString();

@@ -18,7 +18,7 @@
 
     <StackPanel Margin="18">
         <TextBlock Text="Candidate details" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <TextBlock Text="This setup is saved on this computer. Sign in to open the B1 appointment in AM." Margin="0,0,0,8" TextWrapping="Wrap"/>
+        <TextBlock Text="This setup is saved on this computer. Sign in to open the B2 appointment in AM." Margin="0,0,0,8" TextWrapping="Wrap"/>
         <UniformGrid Columns="2" Margin="0,0,0,10">
             <StackPanel Margin="0,0,10,0">
                 <Label Content="FirstName" Target="{Binding ElementName=FirstNameField}" Style="{StaticResource FieldLabel}"/>

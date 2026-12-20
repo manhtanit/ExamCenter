@@ -100,6 +100,9 @@ public static class ExamCenterServer
         secured.MapPost("/appointments/{id:guid}/admit-and-start", (Guid id, AdmitChecklistRequest req, [FromHeader(Name = "Idempotency-Key")] string? key, AppointmentService svc) =>
             svc.AdmitAndStartAsync(id, req, key));
 
+        secured.MapPost("/appointments/{id:guid}/admit-direct", (Guid id, VersionedRequest req, [FromHeader(Name = "Idempotency-Key")] string? key, AppointmentService svc) =>
+            svc.AdmitDirectAsync(id, req, key));
+
         secured.MapPost("/appointments/{id:guid}/revoke-admission", (Guid id, VersionedRequest req, [FromHeader(Name = "Idempotency-Key")] string? key, AppointmentService svc) =>
             svc.RevokeAsync(id, req, key));
 

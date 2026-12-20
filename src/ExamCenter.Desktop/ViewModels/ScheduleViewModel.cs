@@ -210,13 +210,25 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private async Task AdmitAsync()
     {
         var row = SelectedRow!;
-        var vm = new AdmissionStepsViewModel(row.Appointment, _api, _dialogs, _session, _navigator);
-        var admitted = _dialogs.ShowModal(new Views.AdmissionStepsWindow(), vm);
-        if (vm.StartedTest is { } started)
-            _navigator.OpenTest(started, Area.Am);
+        var appointment = row.Appointment;
+        var canStart = _session.Has(Permissions.DeliveryMarkPresent, appointment.RoomId) &&
+            _session.Has(Permissions.DeliveryStart, appointment.RoomId) && _session.Has(Permissions.DeliveryRead, appointment.RoomId);
+        if (canStart && !_navigator.CanOpenTest(Area.Am, appointment.ExamCode)) return;
+
+        try
+        {
+            var admission = await _api.AdmitDirectAsync(appointment.Id, appointment.Version,
+                $"admit-direct-{appointment.Id}-{appointment.Version}");
+            if (admission.StartedTest is { } started)
+                _navigator.OpenTest(started, Area.Am);
+            else
+                _dialogs.Info(Area.Am, "Admitted", $"{row.Candidate} has been admitted. A Delivery operator can start the test.");
+        }
+        catch (Exception ex) when (ex is ApiCallException or ServerUnavailableException)
+        {
+            _dialogs.Error(Area.Am, "Admission", ex);
+        }
         await RefreshAsync();
-        if (admitted && vm.StartedTest is null)
-            _dialogs.Info(Area.Am, "Admitted", $"{row.Candidate} has been admitted.", DialogIcon.Info, maxWidth: 265);
     }
 
     private bool CanAdmit() => SelectedRow is { } r && r.Appointment.Status == AppointmentStatus.Scheduled && r.D &&

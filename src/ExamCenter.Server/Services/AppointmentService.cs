@@ -75,7 +75,7 @@ public sealed class AppointmentService(
         {
             Id = Guid.NewGuid(), SiteCode = staff.SiteCode, RoomId = room.Id, Room = room, Candidate = candidate,
             CandidateId = candidate.Id, Ccid = req.Ccid?.Trim(), RegId = req.RegId.Trim(), StartsAt = SiteTime.ToUtc(local, zone),
-            Client = "Exam Center English", ExamCode = ReadinessSample.FormCode, ExamFormCode = ReadinessSample.FormCode,
+            Client = "Exam Center English", ExamCode = ReadinessSample.ExamCode, ExamFormCode = ReadinessSample.FormCode,
             ExamTitle = ReadinessSample.Title, LengthMinutes = ReadinessSample.DurationMinutes, Status = AppointmentStatus.Scheduled,
         };
         db.Appointments.Add(appointment);
@@ -256,6 +256,23 @@ public sealed class AppointmentService(
             return StartAttempt(a, attempt);
         });
 
+    public Task<IResult> AdmitDirectAsync(Guid id, VersionedRequest req, string? idempotencyKey) =>
+        Transition(id, "admit-direct", idempotencyKey, async a =>
+        {
+            await ValidateAdmissionAsync(a, req.ExpectedVersion);
+            var canStart = staff.Has(Permissions.DeliveryMarkPresent, a.RoomId) &&
+                staff.Has(Permissions.DeliveryStart, a.RoomId) && staff.Has(Permissions.DeliveryRead, a.RoomId);
+            var attempt = canStart ? await PrepareAttemptAsync(a, staff.WorkstationId) : null;
+
+            a.VerifiedSteps = "";
+            Move(a, AppointmentStatus.Admitted, "ADMIT", """{"mode":"direct"}""");
+            if (attempt is null) return () => new DirectAdmissionResponse(null);
+
+            Move(a, AppointmentStatus.Present, "MARK_PRESENT", null);
+            var started = StartAttempt(a, attempt);
+            return () => new DirectAdmissionResponse(started());
+        });
+
     private Func<object> CompleteChecklistAdmission(Appointment a, IReadOnlyList<int> completedSteps)
     {
         if (completedSteps is null || !completedSteps.Order().SequenceEqual(Enumerable.Range(1, 6)))
@@ -389,7 +406,7 @@ public sealed class AppointmentService(
         };
     }
 
-    private Func<object> StartAttempt(Appointment a, ExamAttempt attempt)
+    private Func<StartResponse> StartAttempt(Appointment a, ExamAttempt attempt)
     {
         db.Attempts.Add(attempt);
         a.WorkstationId = attempt.WorkstationId;
@@ -520,7 +537,9 @@ public sealed class AppointmentService(
     public static AppointmentDto ToDto(Appointment a, TimeZoneInfo tz) => new(
         a.Id, a.StartsAt, SiteTime.ToLocal(a.StartsAt, tz).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
         a.Candidate!.FirstName, a.Candidate.LastName, a.Candidate.NativeFirstName, a.Candidate.NativeLastName,
-        a.Candidate.TestingId, a.Ccid, a.RegId, a.Client, a.ExamCode, a.ExamTitle,
+        a.Candidate.TestingId, a.Ccid, a.RegId, a.Client,
+        a.ExamFormCode == ReadinessSample.FormCode ? ReadinessSample.ExamCode : a.ExamCode,
+        a.ExamFormCode == ReadinessSample.FormCode ? ReadinessSample.Title : a.ExamTitle,
         a.ExamFormCode == ReadinessSample.FormCode && a.Status < AppointmentStatus.Started ? ReadinessSample.DurationMinutes : a.LengthMinutes,
         a.Language,
         a.Deliverable, a.Status, a.RoomId, a.Room!.Name, a.WorkstationId, a.PhotoEvidenceId, a.Version);

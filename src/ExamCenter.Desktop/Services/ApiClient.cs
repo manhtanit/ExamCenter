@@ -93,6 +93,9 @@ public sealed class ApiClient
     public Task<StartResponse> AdmitAndStartAsync(Guid id, AdmitChecklistRequest req, string key) =>
         SendAsync<StartResponse>(HttpMethod.Post, $"api/v1/appointments/{id}/admit-and-start", req, idempotencyKey: key);
 
+    public Task<DirectAdmissionResponse> AdmitDirectAsync(Guid id, int version, string key) =>
+        SendAsync<DirectAdmissionResponse>(HttpMethod.Post, $"api/v1/appointments/{id}/admit-direct", new VersionedRequest(version), idempotencyKey: key);
+
     public Task<AppointmentDto> RevokeAsync(Guid id, int version, string key) =>
         SendAsync<AppointmentDto>(HttpMethod.Post, $"api/v1/appointments/{id}/revoke-admission", new VersionedRequest(version), idempotencyKey: key);
 

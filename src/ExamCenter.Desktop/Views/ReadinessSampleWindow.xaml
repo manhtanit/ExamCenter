@@ -2,13 +2,13 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        Title="Readiness Sample Test B1 — DM"
+        Title="Readiness Sample Test B2 — DM"
         WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize"
         Background="#EEF0F6">
     <Grid>
         <wv:WebView2 x:Name="Player" Visibility="Hidden" />
         <StackPanel x:Name="LaunchPanel" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Margin="24">
-            <TextBlock Text="Readiness Sample Test B1" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="Readiness Sample Test B2" FontSize="24" FontWeight="SemiBold" />
             <TextBlock x:Name="LaunchStatus" Text="Opening the practice test…" TextWrapping="Wrap" Margin="0,12,0,16" />
             <StackPanel x:Name="LaunchActions" Orientation="Horizontal" Visibility="Collapsed">
                 <Button Content="Retry" Click="Retry_Click" Padding="14,6" Margin="0,0,8,0" />

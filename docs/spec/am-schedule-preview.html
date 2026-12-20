@@ -91,7 +91,7 @@ dialog{width:min(380px,calc(100% - 16px));padding:0}dialog .body{padding:12px}di
 <dialog id="admitted-dialog" aria-labelledby="admitted-title"><header class="caption"><span id="admitted-title">Admitted</span><div class="title-actions"><button class="window-action" type="button" data-close="admitted-dialog" aria-label="Close Admitted">×</button></div></header><div class="body"><p><span class="info-mark" aria-hidden="true">i</span> The candidate is admitted.</p><div class="dialog-actions"><button class="ec-button primary" data-close="admitted-dialog">OK</button></div></div></dialog>
 <dialog id="help-dialog" aria-labelledby="help-title"><header class="caption" id="help-title">Schedule Help</header><div class="body"><p>Select a calendar cell, then choose an appointment. Use Exam Monitor to view delivery states.</p><div class="dialog-actions"><button class="ec-button" data-close="help-dialog">OK</button></div></div></dialog>
 <dialog id="am-info-dialog" aria-labelledby="am-info-title"><header class="caption" id="am-info-title">Exit Admissions Manager</header><div class="body"><p>Return to the DM login preview?</p><div class="dialog-actions"><button class="ec-button" type="button" data-close="am-info-dialog">Cancel</button><button class="ec-button primary" type="button" id="confirm-exit-am">Exit</button></div></div></dialog>
-<script src="mock-flow.js?v=reset"></script>
+<script src="mock-flow.js?v=b2"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -156,7 +156,7 @@ function rowFor(item){
   const first=items.find(candidate=>candidate.date===selectedDate&&candidate.hour===hour);
   const classes=[item.id===chosen?'selected':'',item.deliverable?'':'unavailable',item===first?'ready':''].filter(Boolean).join(' ');
   const row=el('tr',{tabindex:'0',class:classes,'aria-selected':String(item.id===chosen)});
-  row.append(...[item.time,item.name,'Exam Center English',item.ccid,'B1-READINESS',examMock.durationMinutes].map(value=>el('td',{text:value})));
+  row.append(...[item.time,item.name,'Exam Center English',item.ccid,'B2-READINESS',examMock.durationMinutes].map(value=>el('td',{text:value})));
   row.append(append(el('td'),checkbox(item.deliverable,'Deliverable')),append(el('td'),checkbox(['Admitted','Present','Started','Submitted'].includes(item.state),'Admitted')));
   const select=()=>{chosen=item.id;render();};
   row.addEventListener('click',select);row.addEventListener('keydown',event=>{if(event.key==='Enter')select();});
@@ -203,7 +203,14 @@ $('menu-delivery').addEventListener('click',()=>{
   if(chosen)examMock.select(chosen);
   location.href='dm-start-test-preview.html';
 });
-$('open-admission').addEventListener('click',()=>{if(!$('open-admission').disabled){location.href='am-capture-dialogs-preview.html?appointment='+chosen;}});
+$('open-admission').addEventListener('click',()=>{
+  if($('open-admission').disabled||!examMock.move(chosen,'Prepared','Started'))return;
+  examMock.select(chosen);
+  const test=new URL('dm-start-test-preview.html',location.href);
+  test.searchParams.set('attempt',chosen);
+  test.searchParams.set('from','admit');
+  location.assign(test.href);
+});
 $('reset-admission').addEventListener('click',()=>{
   if($('reset-admission').disabled)return;
   $('reset-copy').textContent='Reset admission for '+selected().name+'?';

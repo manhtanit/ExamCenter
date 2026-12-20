@@ -49,7 +49,7 @@ public static class Seeder
         {
             n++;
             return new ScheduleItem(day.AddHours(hour).AddMinutes(minute), room, $"EC{1040 + n}", first, last, nativeFirst, nativeLast,
-                $"+84 90 555 {n:D4}", ccid, (735104200 + n).ToString(), "Exam Center English", ReadinessSample.FormCode,
+                $"+84 90 555 {n:D4}", ccid, (735104200 + n).ToString(), "Exam Center English", ReadinessSample.ExamCode,
                 ReadinessSample.Title, ReadinessSample.DurationMinutes, "ENU", deliverable, status, ReadinessSample.FormCode);
         }
 

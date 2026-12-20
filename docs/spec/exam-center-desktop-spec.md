@@ -16,7 +16,7 @@ Bản đầu dùng cho một điểm thi có nhiều phòng, giao diện tiếng
 | AM · Tiếp nhận | Tìm lịch thi, đối chiếu giấy tờ, chụp ảnh, thu chữ ký, xác nhận tiếp nhận. | Lịch chuyển sang **Admitted** và xuất hiện ở DM. |
 | DM · Điều phối | Xem thí sinh theo phòng, đối chiếu ảnh, xác nhận có mặt và ghi nhận bắt đầu. | Lưu người thao tác, phòng, máy thi nếu có và thời điểm bắt đầu. |
 
-Nút **Start** mở màn làm bài cho lịch thi đã chọn. Lịch demo mặc định dùng **Readiness Sample Test B1** với 10 màn hình bài tập trong ba phần. Luồng đề Readiness được mô tả trong [đặc tả Readiness](readiness-test-spec.md).
+Nút **Start** mở màn làm bài cho lịch thi đã chọn. Lịch demo mặc định dùng **Readiness Sample Test B2** với 18 màn hình bài tập trong ba phần. Luồng đề Readiness được mô tả trong [đặc tả Readiness](readiness-test-spec.md).
 
 ## 2. Thiết kế giao diện chung
 
@@ -69,9 +69,13 @@ Dùng **Login Help** để hướng dẫn liên hệ quản trị viên điểm 
 | Revoke Admission | Chỉ bật khi có quyền và lịch còn **Admitted**. Hộp thoại hiện tên thí sinh trước khi xác nhận. Máy chủ đưa lịch về **Prepared** nếu vẫn Deliverable và bỏ khỏi hàng đợi DM. | [Confirm Revoke Admission](exam-center-mockups/am-revoke-admission.png) |
 | Admitted | Sau khi máy chủ xác nhận, xuất hiện dấu **A**, **Admit** bị khóa và **Revoke Admission** bật. Hộp thoại gọn, rộng tối đa 265 DIP, có biểu tượng thông tin xanh. **OK**, **×** và Esc đều đóng thông báo. | [Admitted](exam-center-mockups/am-admitted.png) |
 
-### Admission Steps
+### Admit trực tiếp
 
-**[Mở prototype 8 bước và hai hộp thoại](am-capture-dialogs-preview.html)**
+Trong Schedule, chọn lịch **Prepared** và bấm **Admit** để mở màn làm bài với tài khoản có quyền Delivery ở phòng đó. Tài khoản chỉ có quyền Admissions tiếp nhận lịch để nhân viên Delivery mở bài.
+
+### Admission Steps (tham chiếu giao diện cũ)
+
+**[Mở prototype các bước xác minh và hộp thoại](am-capture-dialogs-preview.html)**
 
 ![AM Admission Steps và lối thoát Cancel](exam-center-mockups/am-verification.png)
 
@@ -135,9 +139,9 @@ Hai hộp thoại WPF dùng `ShowDialog()` với `Owner` là **Admission Steps**
 
 ### Màn làm bài mở từ Start
 
-**[Mở prototype DM → Start → Readiness Sample Test B1](dm-start-test-preview.html).** Bản mẫu trình duyệt mở sẵn **Appointment Selection** với một lịch **Admitted**. Bấm **Mark Present → Start → Start Test**. Bài Readiness có 10 màn hình bài tập, 9 ảnh và 4 tệp MP3 lưu cùng prototype. Tải lại trang trong cùng tab khôi phục câu trả lời văn bản, tiến độ và lượt phát đã dùng. Dùng localhost để thử mic. [Đặc tả Readiness](readiness-test-spec.md) mô tả giao diện và các trạng thái của bài mẫu này.
+**[Mở prototype DM → Start → Readiness Sample Test B2](dm-start-test-preview.html).** Bản mẫu trình duyệt mở sẵn **Appointment Selection** với một lịch **Admitted**. Bấm **Mark Present → Start → Start Test**. Bài Readiness có 10 màn hình bài tập, 9 ảnh và 4 tệp MP3 lưu cùng prototype. Tải lại trang trong cùng tab khôi phục câu trả lời văn bản, tiến độ và lượt phát đã dùng. Dùng localhost để thử mic. [Đặc tả Readiness](readiness-test-spec.md) mô tả giao diện và các trạng thái của bài mẫu này.
 
-Với lịch B1 demo trên Windows, **Start Test** mở cùng trình làm bài trong cửa sổ WebView2 toàn màn hình của ExamCenter. App đóng gói học liệu cục bộ, đồng bộ trang đang làm và câu trả lời với phiên thi. **Finish** chốt phiên qua API rồi cho phép trở lại Delivery Manager. Bản ghi mic được lưu cục bộ trên máy thi.
+Với lịch B2 demo trên Windows, **Start Test** mở cùng trình làm bài trong cửa sổ WebView2 toàn màn hình của ExamCenter. App đóng gói học liệu cục bộ, đồng bộ trang đang làm và câu trả lời với phiên thi. **Finish** chốt phiên qua API rồi cho phép trở lại Delivery Manager. Bản ghi mic được lưu cục bộ trên máy thi.
 
 ### Màn Level 3 English Practice trong ứng dụng WPF
 

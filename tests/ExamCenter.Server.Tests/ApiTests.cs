@@ -187,6 +187,54 @@ public sealed class TransitionTests
     }
 
     [Fact]
+    public async Task Direct_admission_starts_one_attempt_without_recording_checks()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (supervisor, _) = await app.LoginAsync("supervisor.demo", "WS-02");
+        var (wrongWorkstation, _) = await app.LoginAsync("supervisor.demo", "WS-01");
+        var (delivery, _) = await app.LoginAsync("proctor.demo", "WS-02");
+        var appointment = await supervisor.FindAsync("Jordan");
+        Assert.Equal(ReadinessSample.ExamCode, appointment.ExamCode);
+        Assert.Equal(ReadinessSample.Title, appointment.ExamTitle);
+        var route = $"/api/v1/appointments/{appointment.Id}/admit-direct";
+        var request = new VersionedRequest(appointment.Version);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await delivery.PostJsonAsync(route, request)).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await wrongWorkstation.PostJsonAsync(route, request)).StatusCode);
+        Assert.Equal(appointment, await supervisor.FindAsync("Jordan"));
+
+        var admitted = await (await supervisor.PostJsonAsync(route, request, "direct")).ReadAsync<DirectAdmissionResponse>();
+        var replay = await (await supervisor.PostJsonAsync(route, request, "direct")).ReadAsync<DirectAdmissionResponse>();
+        Assert.Equal(admitted, replay);
+        var started = Assert.IsType<StartResponse>(admitted.StartedTest);
+        Assert.Equal(AppointmentStatus.Started, started.Appointment.Status);
+        Assert.Equal(ReadinessSample.FormCode, started.ExamFormCode);
+        var attempt = await (await supervisor.GetAsync($"/api/v1/test-attempts/{started.AttemptId}")).ReadAsync<AttemptDto>();
+        Assert.Equal("Readiness Sample Test B2", attempt.Content.Title);
+
+        using var scope = app.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ExamCenterDb>();
+        var stored = await db.Appointments.SingleAsync(a => a.Id == appointment.Id);
+        Assert.Empty(stored.VerifiedSteps);
+        Assert.Null(stored.PhotoEvidenceId);
+        Assert.Null(stored.SignatureEvidenceId);
+        Assert.Single(await db.Attempts.Where(a => a.AppointmentId == appointment.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Direct_admission_does_not_grant_delivery_access_to_admissions_only_staff()
+    {
+        await using var app = await TestApp.StartAsync();
+        var (admissions, _) = await app.LoginAsync("admissions.demo", "WS-02");
+        var appointment = await admissions.FindAsync("Jordan");
+        var admitted = await (await admissions.PostJsonAsync($"/api/v1/appointments/{appointment.Id}/admit-direct",
+            new VersionedRequest(appointment.Version))).ReadAsync<DirectAdmissionResponse>();
+
+        Assert.Null(admitted.StartedTest);
+        Assert.Equal(AppointmentStatus.Admitted, (await admissions.FindAsync("Jordan")).Status);
+    }
+
+    [Fact]
     public async Task Admit_and_start_creates_one_attempt_and_leaves_prepared_on_validation_failure()
     {
         await using var app = await TestApp.StartAsync();

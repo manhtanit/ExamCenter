@@ -2,7 +2,7 @@
 
 ## Phạm vi và nguồn nội dung
 
-Đặc tả này mô tả màn làm bài toàn màn hình mở từ **Delivery Manager → Start Test** khi lịch được gán một đề Readiness. Nhãn, hướng dẫn, câu hỏi và lựa chọn hiển thị bằng tiếng Anh. Màn thi gồm ba phần theo thứ tự **Reading → Listening and Speaking → Writing**. Mỗi trang có một nhiệm vụ chính. Một nhiệm vụ đọc có thể chứa nhiều câu trả lời ngắn.
+Đặc tả này mô tả màn làm bài toàn màn hình mở từ **Admissions Manager → Admit** hoặc **Delivery Manager → Start Test** khi lịch được gán một đề Readiness. Nhãn, hướng dẫn, câu hỏi và lựa chọn hiển thị bằng tiếng Anh. Màn thi gồm ba phần theo thứ tự **Reading → Listening and Speaking → Writing**. Mỗi trang có một nhiệm vụ chính. Một nhiệm vụ đọc có thể chứa nhiều câu trả lời ngắn.
 
 | Nguồn | Nội dung đã xác minh | Phạm vi có thể triển khai |
 |---|---|---|
@@ -142,11 +142,11 @@ Example · Who can the businesses collaborate with? → `university`
 
 > **5929.** "It is better to live in the countryside than in a big city." Do you agree or disagree with this statement? Why or why not?
 
-## Bộ nội dung B1 để nghiệm thu luồng
+## Bộ nội dung đề mẫu để nghiệm thu luồng
 
-Đề B1 có 120 phút. Phiên bản 4 có mười màn Đọc, mỗi màn gồm một đoạn và năm câu hỏi. Có thể dùng **Back** trong phần Đọc để quay lại màn trước và sửa đáp án. Lượt thi đã bắt đầu giữ nội dung của phiên bản được giao lúc mở bài.
+Đề hiển thị tên B2 và có 120 phút. Nội dung sử dụng bộ câu hỏi và học liệu của đề mẫu B1 hiện có. Phiên bản 4 có mười màn Đọc, mỗi màn gồm một đoạn và năm câu hỏi. Có thể dùng **Back** trong phần Đọc để quay lại màn trước và sửa đáp án. Lượt thi đã bắt đầu giữ nội dung của phiên bản được giao lúc mở bài.
 
-| Phần | Thứ tự màn hình bài tập trong B1 Sample |
+| Phần | Thứ tự màn hình bài tập trong đề mẫu |
 |---|---|
 | Reading | Màn 1–4 chọn một đáp án. Màn 5–7 chọn hai đáp án. Màn 8–10 nhập câu trả lời ngắn. |
 | Listening and Speaking | 1. Đọc đoạn Museum of the Moving Image. 2. Mô tả ảnh. 3. Lặp lại câu. 4. Trả lời sau khi nghe hội thoại. 5. Chọn từ khác trong đoạn về thể thao ở trường. 6. Chép chính tả. |
@@ -161,7 +161,7 @@ Example · Who can the businesses collaborate with? → `university`
 
 ## Tiêu chí nghiệm thu
 
-1. Chạy bộ B1 mở rộng từ giới thiệu phần Đọc đến **End of Test** đi qua đủ 18 màn bài tập theo thứ tự 10–6–2. Bốn câu nghe phát đúng bốn tệp tương ứng và ảnh mô tả hiển thị đầy đủ.
+1. Chạy bộ đề mẫu mở rộng từ giới thiệu phần Đọc đến **End of Test** đi qua đủ 18 màn bài tập theo thứ tự 10–6–2. Bốn câu nghe phát đúng bốn tệp tương ứng và ảnh mô tả hiển thị đầy đủ.
 2. Mỗi ảnh B2 đối chiếu được với một màn hoặc trạng thái trong bảng. Phần văn bản có thể so sánh trực tiếp với ảnh. Kiểm tra bản B2 đầy đủ chỉ bắt đầu khi đủ học liệu và danh sách câu của đúng phiên bản.
 3. Các trường nhập, nhóm radio, từ có thể chọn, bộ phát và bộ ghi thao tác được bằng bàn phím. **Cancel** giữ câu hiện tại. **Continue** xác nhận phần còn trống. Bấm **Next** hai lần liên tiếp chỉ chốt một trang.
 4. Câu một lượt không phát lại sau khi tải lại phiên. Đoạn viết lại biến mất khi hết 30 giây. Giai đoạn trả lời tối đa 90 giây, đề luận tối đa 10 phút, số từ cập nhật ngay khi sửa. Thời hạn phần giới hạn các giai đoạn con.

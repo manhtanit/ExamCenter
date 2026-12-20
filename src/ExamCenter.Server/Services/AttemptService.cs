@@ -12,6 +12,7 @@ public sealed class AttemptService(ExamCenterDb db, StaffContext staff, TimeProv
         await FinalizeIfExpiredAsync(attempt, appointment);
         var form = await FormAsync(attempt);
         var content = JsonSerializer.Deserialize<ExamContentDto>(form.ContentJson, ApiJson.Options)!;
+        if (attempt.ExamFormCode == ReadinessSample.FormCode) content = content with { Title = ReadinessSample.Title };
         var answers = await db.Answers.AsNoTracking().Where(x => x.AttemptId == id)
             .Select(x => new AttemptAnswerDto(x.QuestionId, x.Value, x.Revision)).ToListAsync();
         return new AttemptDto(

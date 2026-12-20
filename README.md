@@ -6,7 +6,7 @@ App Windows cho điểm thi, theo spec [docs/spec/exam-center-desktop-spec.md](d
 - Hai khu vực trong cùng một app, chung phiên đăng nhập:
   - **Admissions Manager (AM)**: tiếp nhận thí sinh.
   - **Delivery Manager (DM)**: điều phối phòng thi.
-- **Màn làm bài demo** toàn màn hình: Readiness Sample Test B1, 120 phút và 18 màn bài tập trong ba phần, kèm 9 ảnh và 4 tệp MP3.
+- **Màn làm bài demo** toàn màn hình: Readiness Sample Test B2, 120 phút và 18 màn bài tập trong ba phần, kèm 9 ảnh và 4 tệp MP3.
 
 Giao diện app bằng tiếng Anh, đúng như spec.
 
@@ -22,7 +22,7 @@ App kèm sẵn .NET runtime và mặc định chạy chế độ demo, dùng cá
 Mở nút bánh răng trên màn Login để chọn **Change logo…** hoặc **Reset logo**. Logo tùy chỉnh được lưu trên máy.
 Gỡ cài đặt trong **Settings → Apps → Installed apps**.
 
-Trong cùng menu, **Candidate setup…** lưu hồ sơ và lịch B1 ở `%LOCALAPPDATA%\ExamCenter\candidate-setup.json`. AM chọn lịch của thí sinh sau khi đăng nhập. Hộp thoại chỉ lưu thông tin thí sinh và lịch thi. Với cấu hình máy chủ riêng, tài khoản dùng Candidate setup cần quyền tiếp nhận và mở bài ở phòng đã chọn.
+Trong cùng menu, **Candidate setup…** lưu hồ sơ và lịch B2 ở `%LOCALAPPDATA%\ExamCenter\candidate-setup.json`. AM chọn lịch của thí sinh sau khi đăng nhập. Hộp thoại chỉ lưu thông tin thí sinh và lịch thi. Với cấu hình máy chủ riêng, tài khoản dùng Candidate setup cần quyền tiếp nhận và mở bài ở phòng đã chọn.
 
 Tạo bộ cài (chạy được trên Linux, macOS hoặc Git Bash trên Windows; cần .NET 10 SDK và `dotnet tool install -g vpk`):
 ```
@@ -75,7 +75,7 @@ Cần .NET 10 SDK. Script tìm `dotnet` trong `PATH` và `~/.dotnet/dotnet`.
 ./scripts/run-local.sh
 ```
 
-Mở [DM Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Bản mock giữ trạng thái thí sinh trong cùng tab. Bấm **Login** để mở **Admissions Manager**, chọn một lịch **Prepared** và hoàn tất sáu mục **Admit**. Sau bước sáu, bấm **Admit** trong hộp thoại xác nhận để mở ngay màn làm bài của thí sinh. Đề mẫu B1 có 120 phút, 18 màn bài tập và 4 tệp MP3 cục bộ. Phần Đọc có 10 màn, mỗi màn có một đoạn và năm câu hỏi. Dùng **Back** để quay lại màn Đọc trước đó. Trang đầu có lối vào trực tiếp từng màn và công cụ **Webcam Check** riêng.
+Mở [DM Local Preview](http://127.0.0.1:5074) trong Chrome hoặc Firefox. Bản mock giữ trạng thái thí sinh trong cùng tab. Bấm **Login** để mở **Admissions Manager**, chọn một lịch **Prepared** rồi bấm **Admit** để mở ngay màn làm bài của thí sinh. Đề mẫu B2 có 120 phút, 18 màn bài tập và 4 tệp MP3 cục bộ. Phần Đọc có 10 màn, mỗi màn có một đoạn và năm câu hỏi. Dùng **Back** để quay lại màn Đọc trước đó. Trang đầu có lối vào trực tiếp từng màn và công cụ **Webcam Check** riêng.
 
 Script chạy API Exam Center thật trên `127.0.0.1`, khởi tạo dữ liệu demo trong SQLite và lưu trạng thái ở `${XDG_STATE_HOME:-$HOME/.local/state}/exam-center`. Nếu bản xem trước đang chạy, script in địa chỉ để mở lại. Nếu cổng thuộc ứng dụng khác, dùng `EXAMCENTER_PORT=5075 ./scripts/run-local.sh`. Dùng `EXAMCENTER_STATE_DIR` cùng một cổng riêng để chạy demo với dữ liệu riêng. Nhấn `Ctrl+C` trong terminal đang chạy server để dừng.
 
@@ -120,8 +120,8 @@ Room 01 cũng có lịch, trong đó có thí sinh có tên bản địa. Ngày 
 ### Luồng thử từ đầu đến cuối (khoảng 10 phút)
 
 1. Bấm **Login** để truy cập cả AM và DM bằng quyền Supervisor Demo. App mở **Schedule** của AM, ô 3:00pm hôm nay được chọn.
-2. Chọn **Jordan, Alex** rồi bấm **Admit**. Tick ô xác nhận và bấm **Next step** ở từng bước. Bước 3 có thêm **Report invalid ID**. Sau bước 6, bấm **Admit** trong hộp thoại xác nhận để mở ngay bài thi ở máy trạm của phòng.
-3. Sau khi hoàn tất bài B1, bấm **Finish** và **Return to Admissions Manager**. Nếu đã đóng bài giữa chừng, có thể dùng **Start** trên lịch đang **Started** trong Delivery Manager để mở lại cùng lượt thi.
+2. Chọn **Jordan, Alex** rồi bấm **Admit** để mở ngay bài thi ở máy trạm của phòng.
+3. Sau khi hoàn tất bài B2, bấm **Finish** và **Return to Admissions Manager**. Nếu đã đóng bài giữa chừng, có thể dùng **Start** trên lịch đang **Started** trong Delivery Manager để mở lại cùng lượt thi.
 4. Nếu dùng tài khoản chỉ có quyền Admissions, **Admit** vẫn lưu lịch. Tài khoản có quyền Delivery có thể bắt đầu bài từ **Appointment Selection**.
 
 ### Nếu Windows chặn app (Smart App Control)
